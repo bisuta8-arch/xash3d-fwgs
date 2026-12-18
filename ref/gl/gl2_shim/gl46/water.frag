@@ -14,6 +14,7 @@ layout(binding = 2) uniform sampler2D uWaterNormal;
 layout(binding = 3) uniform samplerCube uEnvironmentMap;
 
 uniform vec3 uCameraPosition;
+uniform mat4 uView;
 uniform vec2 uViewportSize;
 uniform float uTime;
 uniform float uNearPlane;
@@ -51,7 +52,7 @@ void main()
     vec3 V = normalize(uCameraPosition - fsIn.worldPosition);
 
     float sceneDepth = linearizeDepth(texture(uSceneDepth, screenUV).r);
-    float waterDepth = max(length(uCameraPosition - fsIn.worldPosition), 0.0);
+    float waterDepth = max(-(uView * vec4(fsIn.worldPosition, 1.0)).z, 0.0);
     float thickness = max(sceneDepth - waterDepth, 0.0);
 
     vec2 distortion = tangentNormal.xy * uRefractionStrength;
