@@ -1368,6 +1368,7 @@ static void R_StudioLighting( float *lv, float *envlv, int bone, int flags, vec3
 	if( FBitSet( flags, STUDIO_NF_FULLBRIGHT ))
 	{
 		*lv = 1.0f;
+		if( envlv ) *envlv = 0.0f;
 		return;
 	}
 
