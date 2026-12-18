@@ -100,7 +100,8 @@ typedef struct
 	float		shadelight;
 	vec3_t		lightvec;			// averaging light direction
 	vec3_t		lightspot;		// shadow spot
-	vec3_t		lightcolor;		// averaging lightcolor
+	vec3_t		lightcolor;		// directional light color
+	vec3_t		environmentcolor;	// ambient environment color
 	vec3_t		blightvec[MAXSTUDIOBONES];	// bone light vecs
 	vec3_t		lightvalues[MAXSTUDIOVERTS];	// precomputed lightvalues per each shared vertex of submodel
 
@@ -1353,6 +1354,7 @@ static void R_StudioSetupLighting( alight_t *plight )
 	}
 
 	VectorCopy( plight->color, g_studio.lightcolor );
+	VectorCopy( plight->color, g_studio.environmentcolor );
 }
 
 /*
@@ -1361,7 +1363,7 @@ R_StudioLighting
 
 ===============
 */
-static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
+static void R_StudioLighting( float *lv, float *envlv, int bone, int flags, vec3_t normal )
 {
 	if( FBitSet( flags, STUDIO_NF_FULLBRIGHT ))
 	{
@@ -1371,13 +1373,14 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
 
 	// Environment lighting adds a soft hemispherical ambient term. Keep the
 	// legacy cvar as a compatibility gate for existing user configurations.
-	float illum = 0.0f;
+	float envillum = 0.0f;
 	if( r_lighting_environment.value && r_studio_lighting_environment.value )
 	{
 		float envcos = bone != -1 ? DotProduct( normal, g_studio.blightvec[bone] ) : DotProduct( normal, g_studio.lightvec );
 		float envfactor = 0.5f + 0.5f * bound( 0.0f, envcos, 1.0f );
-		illum = g_studio.ambientlight * envfactor;
+		envillum = g_studio.ambientlight * envfactor;
 	}
+	float illum = envillum;
 
 	if( FBitSet( flags, STUDIO_NF_FLATSHADE ))
 	{
@@ -1417,6 +1420,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
 	illum = Q_min( illum, 255.0f );
 
 	*lv = LightToTexGamma( illum * 4 ) / 1023.0f;
+	if( envlv ) *envlv = LightToTexGamma( envillum * 4 ) / 1023.0f;
 }
 
 /*
@@ -1880,10 +1884,12 @@ static void R_StudioSetColorArray( short *ptricmds, vec3_t *pstudionorms, byte *
 				bone = pnormbone[ptricmds[1]];
 			}
 
-			float lightlevel;
-			vec3_t colorValue;
-			R_StudioLighting( &lightlevel, bone, g_nFaceFlags, normal );
-			VectorScale( g_studio.lightcolor, lightlevel, colorValue );
+			float lightlevel, envlevel;
+			vec3_t colorValue, directColor, environmentColor;
+			R_StudioLighting( &lightlevel, &envlevel, bone, g_nFaceFlags, normal );
+			VectorScale( g_studio.lightcolor, lightlevel - envlevel, directColor );
+			VectorScale( g_studio.environmentcolor, envlevel, environmentColor );
+			VectorAdd( directColor, environmentColor, colorValue );
 			R_LightLambert( g_studio.lightpos[ptricmds[0]], normal, colorValue, color );
 			R_StudioApplyFabric( ptricmds, color );
 			R_StudioApplyPBRReflection( ptricmds, color );
@@ -2511,8 +2517,8 @@ static void R_StudioDrawPoints( void )
 			{
 				float lv_tmp;
 				if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ))
-					R_StudioLighting( &lv_tmp, -1, g_nFaceFlags, g_studio.norms[k] );
-				else R_StudioLighting( &lv_tmp, *pnormbone, g_nFaceFlags, (float *)pstudionorms );
+					R_StudioLighting( &lv_tmp, NULL, -1, g_nFaceFlags, g_studio.norms[k] );
+				else R_StudioLighting( &lv_tmp, NULL, *pnormbone, g_nFaceFlags, (float *)pstudionorms );
 
 				if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
 					R_StudioSetupChrome( g_studio.chrome[k], *pnormbone, (float *)pstudionorms );
@@ -2651,7 +2657,7 @@ static void R_StudioDrawHulls( void )
 			float lv;
 			VectorClear( tmp );
 			tmp[j % 3] = (j < 3) ? 1.0f : -1.0f;
-			R_StudioLighting( &lv, pbbox[i].bone, 0, tmp );
+			R_StudioLighting( &lv, NULL, pbbox[i].bone, 0, tmp );
 
 			TriBrightness( lv );
 			TriVertex3fv( p[boxpnt[j][0]] );
@@ -2690,7 +2696,7 @@ static void R_StudioDrawAbsBBox( void )
 		float lv;
 		VectorClear( tmp );
 		tmp[i % 3] = (i < 3) ? 1.0f : -1.0f;
-		R_StudioLighting( &lv, -1, 0, tmp );
+		R_StudioLighting( &lv, NULL, -1, 0, tmp );
 
 		TriBrightness( lv );
 		TriVertex3fv( p[boxpnt[i][0]] );
