@@ -795,6 +795,7 @@ extern convar_t	gl_overbright;
 extern convar_t	gl_overbright_studio;
 extern convar_t	gl_bump;
 extern convar_t	gl_specular;
+extern convar_t	gl_studio_lightning_environment;
 extern convar_t	gl_roughness;
 extern convar_t	gl_pbr;
 extern convar_t	gl_pbr_reflection;
