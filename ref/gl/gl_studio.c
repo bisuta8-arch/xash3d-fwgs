@@ -140,6 +140,8 @@ typedef struct
 CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw order for additive meshes" );
 CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
 CVAR_DEFINE_AUTO( gl_bump_scale, "1.5", FCVAR_GLCONFIG, "normal map relief strength for studio models" );
+CVAR_DEFINE_AUTO( r_studio_elights, "1", FCVAR_GLCONFIG, "enable dynamic entity lights on studio models" );
+CVAR_DEFINE_AUTO( r_studio_lighting_environment, "1", FCVAR_GLCONFIG, "enable world ambient lighting on studio models" );
 CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
 static cvar_t			*cl_righthand = NULL;
 
@@ -1254,7 +1256,7 @@ static void R_StudioEntityLight( alight_t *lightinfo )
 
 	g_studio.numlocallights = 0;
 
-	if( !ent || !r_dynamic->value || !gl_light.value )
+	if( !ent || !r_studio_elights.value || !r_dynamic->value || !gl_light.value )
 		return;
 
 	for( int i = 0; i < MAX_LOCALLIGHTS; i++ )
@@ -1365,7 +1367,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
 		return;
 	}
 
-	float illum = g_studio.ambientlight;
+	float illum = r_studio_lighting_environment.value ? g_studio.ambientlight : 0.0f;
 
 	if( FBitSet( flags, STUDIO_NF_FLATSHADE ))
 	{
@@ -1380,17 +1382,17 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
 
 		illum += g_studio.shadelight;
 
-		float r = SHADE_LAMBERT;
+		float r = r_studio_lambert.value ? SHADE_LAMBERT : 1.0f;
 
- 		// do modified hemispherical lighting
-		if( r <= 1.0f )
+ 		// Use the legacy hemispherical Lambert response only when enabled.
+		if( r_studio_lambert.value && r <= 1.0f )
 		{
 			r += 1.0f;
 			lightcos = (( r - 1.0f ) - lightcos) / r;
 			if( lightcos > 0.0f )
 				illum += g_studio.shadelight * lightcos;
 		}
-		else
+		else if( r_studio_lambert.value )
 		{
 			lightcos = (lightcos + ( r - 1.0f )) / r;
 			if( lightcos > 0.0f )
