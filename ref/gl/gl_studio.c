@@ -1369,7 +1369,15 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
 		return;
 	}
 
-	// Environment lighting adds a soft hemispherical ambient term. Keep the\n\t// legacy cvar as a compatibility gate for existing user configurations.\n\tfloat illum = 0.0f;\n\tif( r_lighting_environment.value && r_studio_lighting_environment.value )\n\t{\n\t\tfloat envcos = bone != -1 ? DotProduct( normal, g_studio.blightvec[bone] ) : DotProduct( normal, g_studio.lightvec );\n\t\tfloat envfactor = 0.5f + 0.5f * bound( 0.0f, envcos, 1.0f );\n\t\tillum = g_studio.ambientlight * envfactor;\n\t}
+	// Environment lighting adds a soft hemispherical ambient term. Keep the
+	// legacy cvar as a compatibility gate for existing user configurations.
+	float illum = 0.0f;
+	if( r_lighting_environment.value && r_studio_lighting_environment.value )
+	{
+		float envcos = bone != -1 ? DotProduct( normal, g_studio.blightvec[bone] ) : DotProduct( normal, g_studio.lightvec );
+		float envfactor = 0.5f + 0.5f * bound( 0.0f, envcos, 1.0f );
+		illum = g_studio.ambientlight * envfactor;
+	}
 
 	if( FBitSet( flags, STUDIO_NF_FLATSHADE ))
 	{
