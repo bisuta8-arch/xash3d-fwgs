@@ -2517,14 +2517,20 @@ static void R_StudioDrawPoints( void )
 		{
 			for( int i = 0; i < pmesh[j].numnorms; i++, k++, pstudionorms++, pnormbone++ )
 			{
-				float lv_tmp;
+				float lv_tmp, envlv_tmp;
 				if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ))
-					R_StudioLighting( &lv_tmp, NULL, -1, g_nFaceFlags, g_studio.norms[k] );
-				else R_StudioLighting( &lv_tmp, NULL, *pnormbone, g_nFaceFlags, (float *)pstudionorms );
+					R_StudioLighting( &lv_tmp, &envlv_tmp, -1, g_nFaceFlags, g_studio.norms[k] );
+				else R_StudioLighting( &lv_tmp, &envlv_tmp, *pnormbone, g_nFaceFlags, (float *)pstudionorms );
 
 				if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
 					R_StudioSetupChrome( g_studio.chrome[k], *pnormbone, (float *)pstudionorms );
-				VectorScale( g_studio.lightcolor, lv_tmp, g_studio.lightvalues[k] );
+
+				// Match the normal-map path: keep directional and environment
+				// lighting separate so each contribution uses its own color.
+				vec3_t directColor, environmentColor;
+				VectorScale( g_studio.lightcolor, lv_tmp - envlv_tmp, directColor );
+				VectorScale( g_studio.environmentcolor, envlv_tmp, environmentColor );
+				VectorAdd( directColor, environmentColor, g_studio.lightvalues[k] );
 			}
 		}
 	}
