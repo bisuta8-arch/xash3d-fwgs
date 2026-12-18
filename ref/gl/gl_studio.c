@@ -1368,7 +1368,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
 		return;
 	}
 
-	float illum = r_studio_lighting_environment.value ? g_studio.ambientlight : 0.0f;
+	float illum = ( r_studio_lighting_environment.value && gl_studio_lightning_environment.value ) ? g_studio.ambientlight : 0.0f;
 
 	if( FBitSet( flags, STUDIO_NF_FLATSHADE ))
 	{
