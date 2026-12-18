@@ -139,6 +139,7 @@ typedef struct
 // studio-related cvars
 CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw order for additive meshes" );
 CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
+CVAR_DEFINE_AUTO( gl_bump_scale, "1.5", FCVAR_GLCONFIG, "normal map relief strength for studio models" );
 CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
 static cvar_t			*cl_righthand = NULL;
 
@@ -1828,6 +1829,16 @@ static qboolean R_StudioBumpNormal( int normalIndex, const short *command, vec3_
 	VectorScale( bitangent, 1.0f / length, bitangent );
 	if( !R_StudioSampleNormalMap( g_studio.normalmap, s, t, mapped ))
 		return false;
+
+	// Strengthen tangent-space slopes without changing the base mesh silhouette.
+	// 1.0 preserves the source normal map; larger values deepen the lighting relief.
+	float bumpScale = bound( 0.0f, gl_bump_scale.value, 4.0f );
+	mapped[0] *= bumpScale;
+	mapped[1] *= bumpScale;
+	length = sqrtf( DotProduct( mapped, mapped ));
+	if( length <= 0.0f )
+		return false;
+	VectorScale( mapped, 1.0f / length, mapped );
 
 	VectorScale( tangent, mapped[0], normal );
 	VectorMA( normal, mapped[1], bitangent, normal );
