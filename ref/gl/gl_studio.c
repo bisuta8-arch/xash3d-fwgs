@@ -1717,7 +1717,7 @@ static void R_StudioApplyFresnelReflection( const short *command, byte *color )
     // Gloss + Fresnel intensity
     float reflection = bound(
         0.0f,
-        gloss * fresnel,
+        gloss * fresnel * bound( 0.0f, Q_max( gl_specular.value, r_fresnel.value ), 1.0f ),
         1.0f
     );
 
@@ -3303,7 +3303,7 @@ static void R_StudioRenderSpecular( void )
 	int renderfx = RI.currententity->curstate.renderfx;
 	g_studio.chromeRoughness = RI.currententity == tr.viewent ? bound( 0.0f, gl_roughness.value, 1.0f ) : 0.0f;
 	g_studio.pbrReflectionPass = RI.currententity == tr.viewent && gl_pbr_reflection.value;
-	g_studio.fresnelReflectionPass = r_fresnel.value > 0.0f;
+	g_studio.fresnelReflectionPass = gl_specular.value > 0.0f || r_fresnel.value > 0.0f;
 	if( renderfx == kRenderFxGlowShell )
 		RI.currententity->curstate.renderfx = kRenderFxNone;
 
