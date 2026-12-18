@@ -142,6 +142,7 @@ CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElement
 CVAR_DEFINE_AUTO( gl_bump_scale, "1.5", FCVAR_GLCONFIG, "normal map relief strength for studio models" );
 CVAR_DEFINE_AUTO( r_studio_elights, "1", FCVAR_GLCONFIG, "enable dynamic entity lights on studio models" );
 CVAR_DEFINE_AUTO( r_studio_lighting_environment, "1", FCVAR_GLCONFIG, "enable world ambient lighting on studio models" );
+CVAR_DEFINE_AUTO( r_studio_lambert, "1", FCVAR_GLCONFIG, "enable hemispherical Lambert lighting on studio models" );
 CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
 static cvar_t			*cl_righthand = NULL;
 
