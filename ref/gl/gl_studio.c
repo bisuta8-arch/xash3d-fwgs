@@ -141,7 +141,8 @@ CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw orde
 CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
 CVAR_DEFINE_AUTO( gl_bump_scale, "1.5", FCVAR_GLCONFIG, "normal map relief strength for studio models" );
 CVAR_DEFINE_AUTO( r_studio_elights, "1", FCVAR_GLCONFIG, "enable dynamic entity lights on studio models" );
-CVAR_DEFINE_AUTO( r_studio_lighting_environment, "1", FCVAR_GLCONFIG, "enable world ambient lighting on studio models" );
+CVAR_DEFINE_AUTO( r_lighting_environment, "1", FCVAR_GLCONFIG, "enable hemispherical environment lighting on studio models" );
+CVAR_DEFINE_AUTO( r_studio_lighting_environment, "1", FCVAR_GLCONFIG, "legacy studio environment-lighting compatibility switch" );
 CVAR_DEFINE_AUTO( r_studio_lambert, "1", FCVAR_GLCONFIG, "enable hemispherical Lambert lighting on studio models" );
 CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
 static cvar_t			*cl_righthand = NULL;
@@ -1368,7 +1369,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
 		return;
 	}
 
-	float illum = r_studio_lighting_environment.value ? g_studio.ambientlight : 0.0f;
+	// Environment lighting adds a soft hemispherical ambient term. Keep the\n\t// legacy cvar as a compatibility gate for existing user configurations.\n\tfloat illum = 0.0f;\n\tif( r_lighting_environment.value && r_studio_lighting_environment.value )\n\t{\n\t\tfloat envcos = bone != -1 ? DotProduct( normal, g_studio.blightvec[bone] ) : DotProduct( normal, g_studio.lightvec );\n\t\tfloat envfactor = 0.5f + 0.5f * bound( 0.0f, envcos, 1.0f );\n\t\tillum = g_studio.ambientlight * envfactor;\n\t}
 
 	if( FBitSet( flags, STUDIO_NF_FLATSHADE ))
 	{
