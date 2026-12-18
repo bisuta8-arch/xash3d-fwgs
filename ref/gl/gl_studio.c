@@ -139,6 +139,7 @@ typedef struct
 // studio-related cvars
 CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw order for additive meshes" );
 CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
+CVAR_DEFINE_AUTO( gl_bump_scale, "1.5", FCVAR_GLCONFIG, "normal map relief strength for studio models" );
 CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
 static cvar_t			*cl_righthand = NULL;
 
@@ -1668,69 +1669,43 @@ static void R_StudioApplyPBRReflection( const short *command, byte *color )
 
 static void R_StudioApplyFresnelReflection( const short *command, byte *color )
 {
-    if( !command || !color || !m_pSubModel )
-        return;
+	if( !command || !color || !m_pSubModel )
+		return;
 
-    if( !g_studio.fresnelReflectionPass || g_studio.pbrReflectionPass )
-        return;
+	// gl_specular is the master switch for the studio specular pass.
+	if( !gl_specular.value || !g_studio.fresnelReflectionPass || g_studio.pbrReflectionPass )
+		return;
 
-    int normalIndex = command[1];
+	int normalIndex = command[1];
+	if( normalIndex < 0 || normalIndex >= m_pSubModel->numnorms ||
+		normalIndex >= MAXSTUDIOVERTS )
+		return;
 
-    if( normalIndex < 0 ||
-        normalIndex >= m_pSubModel->numnorms ||
-        normalIndex >= MAXSTUDIOVERTS )
-        return;
+	float s, t;
+	R_StudioGetCommandTexcoord( command, &s, &t );
 
-    float s, t;
-    R_StudioGetCommandTexcoord( command, &s, &t );
+	// The gloss map controls the amount of specular reflection per texel.
+	float gloss = R_StudioSampleMaterialMap(
+		g_studio.materialmaps[STUDIO_MATERIAL_GLOSS], s, t, 0.5f );
+	gloss = bound( 0.0f, gloss, 1.0f );
 
-    // Gloss mapping
-    float gloss = R_StudioSampleMaterialMap(
-        g_studio.materialmaps[STUDIO_MATERIAL_GLOSS],
-        s, t, 0.5f
-    );
+	float chromeS = g_studio.chrome[normalIndex][0] / 32.0f - 1.0f;
+	float chromeT = g_studio.chrome[normalIndex][1] / 32.0f - 1.0f;
+	float ndotv = sqrtf( Q_max( 0.0f, 1.0f - chromeS * chromeS - chromeT * chromeT ));
+	ndotv = bound( 0.0f, ndotv, 1.0f );
 
-    gloss = bound( 0.0f, gloss, 1.0f );
+	// Schlick-style Fresnel term, scaled by the user-facing Fresnel control.
+	float fresnel = 0.15f + 0.85f * powf( 1.0f - ndotv, 5.0f );
+	float intensity = bound( 0.0f, r_fresnel.value, 1.0f );
+	float reflection = bound( 0.0f, gloss * fresnel * intensity, 1.0f );
 
-    // Reflection coordinates
-    float chromeS =
-        g_studio.chrome[normalIndex][0] / 32.0f - 1.0f;
+	// This is the chrome/specular pass: scale its reflection tint, not the
+	// diffuse pass. The gloss map therefore modulates highlights only.
+	for( int i = 0; i < 3; i++ )
+		color[i] = bound( 0, (int)( color[i] * reflection ), 255 );
+}
 
-    float chromeT =
-        g_studio.chrome[normalIndex][1] / 32.0f - 1.0f;
-
-    // Approximate viewing angle
-    float ndotv = sqrtf(
-        Q_max(
-            0.0f,
-            1.0f - chromeS * chromeS - chromeT * chromeT
-        )
-    );
-
-    ndotv = bound( 0.0f, ndotv, 1.0f );
-
-    // Stronger Fresnel reflection
-    float fresnel =
-        0.15f +
-        0.85f * powf( 1.0f - ndotv, 5.0f );
-
-    // Gloss + Fresnel intensity
-    float reflection = bound(
-        0.0f,
-        gloss * fresnel,
-        1.0f
-    );
-
-    // Apply reflection intensity
-    for( int i = 0; i < 3; i++ )
-    {
-        color[i] = bound(
-            0,
-            (int)( color[i] * reflection ),
-            255
-        );
-    }
-}static void R_StudioAccumulateTangent( const short *a, const short *b, const short *c, vec3_t *pstudioverts, int numnorms )
+static void R_StudioAccumulateTangent( const short *a, const short *b, const short *c, vec3_t *pstudioverts, int numnorms )
 {
 	int normalIndices[3] = { a[1], b[1], c[1] };
 	if( normalIndices[0] < 0 || normalIndices[0] >= numnorms ||
@@ -1854,6 +1829,16 @@ static qboolean R_StudioBumpNormal( int normalIndex, const short *command, vec3_
 	VectorScale( bitangent, 1.0f / length, bitangent );
 	if( !R_StudioSampleNormalMap( g_studio.normalmap, s, t, mapped ))
 		return false;
+
+	// Strengthen tangent-space slopes without changing the base mesh silhouette.
+	// 1.0 preserves the source normal map; larger values deepen the lighting relief.
+	float bumpScale = bound( 0.0f, gl_bump_scale.value, 4.0f );
+	mapped[0] *= bumpScale;
+	mapped[1] *= bumpScale;
+	length = sqrtf( DotProduct( mapped, mapped ));
+	if( length <= 0.0f )
+		return false;
+	VectorScale( mapped, 1.0f / length, mapped );
 
 	VectorScale( tangent, mapped[0], normal );
 	VectorMA( normal, mapped[1], bitangent, normal );
@@ -3303,7 +3288,7 @@ static void R_StudioRenderSpecular( void )
 	int renderfx = RI.currententity->curstate.renderfx;
 	g_studio.chromeRoughness = RI.currententity == tr.viewent ? bound( 0.0f, gl_roughness.value, 1.0f ) : 0.0f;
 	g_studio.pbrReflectionPass = RI.currententity == tr.viewent && gl_pbr_reflection.value;
-	g_studio.fresnelReflectionPass = r_fresnel.value > 0.0f;
+	g_studio.fresnelReflectionPass = gl_specular.value && r_fresnel.value > 0.0f;
 	if( renderfx == kRenderFxGlowShell )
 		RI.currententity->curstate.renderfx = kRenderFxNone;
 
