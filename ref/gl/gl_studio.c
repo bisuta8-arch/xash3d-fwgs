@@ -151,6 +151,7 @@ typedef struct
 CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw order for additive meshes" );
 CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
 CVAR_DEFINE_AUTO( r_studio_shader, "0", FCVAR_GLCONFIG, "use GLSL for Studio model draw submission when supported" );
+CVAR_DEFINE_AUTO( r_studio_drawnormals, "0", FCVAR_GLCONFIG, "draw Studio model vertex normals (compatibility renderer)" );
 CVAR_DEFINE_AUTO( gl_vao, "1", FCVAR_GLCONFIG, "use vertex array objects when supported (Core Profile requires VAO)" );
 CVAR_DEFINE_AUTO( gl_ebo, "1", FCVAR_GLCONFIG, "use element buffer objects for Studio Core Profile draws" );
 CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
@@ -2823,6 +2824,43 @@ static void R_StudioBuildNormalMatrix( GLfloat out[9] )
 }
 #endif
 
+/*
+ * Visualize the transformed Studio vertex normals. This diagnostic overlay
+ * uses the compatibility immediate-mode API, so it is intentionally skipped
+ * for Core Profile contexts (where glBegin/glEnd are not available).
+ */
+static void R_StudioDrawNormalVectors( uint first, uint count )
+{
+	GLfloat old_color[4];
+	GLboolean texture_enabled;
+	uint i;
+
+	if( r_studio_drawnormals.value <= 0.0f || glConfig.context == CONTEXT_TYPE_GL_CORE )
+		return;
+
+	if( first >= g_studio.numverts )
+		return;
+	if( count > g_studio.numverts - first )
+		count = g_studio.numverts - first;
+
+	pglGetFloatv( GL_CURRENT_COLOR, old_color );
+	texture_enabled = pglIsEnabled( GL_TEXTURE_2D );
+	pglDisable( GL_TEXTURE_2D );
+	pglColor4f( 1.0f, 0.15f, 0.05f, 1.0f );
+	pglBegin( GL_LINES );
+	for( i = first; i < first + count; i++ )
+	{
+		vec3_t end;
+		VectorMA( g_studio.arrayverts[i], 2.0f, g_studio.arraynormals[i], end );
+		pglVertex3fv( g_studio.arrayverts[i] );
+		pglVertex3fv( end );
+	}
+	pglEnd();
+	if( texture_enabled )
+		pglEnable( GL_TEXTURE_2D );
+	pglColor4fv( old_color );
+}
+
 static void R_StudioDrawArrays( uint startverts, uint startelems )
 {
 	if( g_studio.numelems == startelems )
@@ -2973,6 +3011,7 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1,
 			g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
 		R_StudioShaderEnd();
+		R_StudioDrawNormalVectors( startverts, g_studio.numverts - startverts );
 		return;
 	}
 
@@ -2998,6 +3037,8 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
 	if( !( g_nForceFaceFlags & STUDIO_NF_CHROME ) )
 		pglDisableClientState( GL_COLOR_ARRAY );
+
+	R_StudioDrawNormalVectors( startverts, g_studio.numverts - startverts );
 }
 
 /*
