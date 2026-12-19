@@ -368,9 +368,11 @@ static void R_StudioShaderInit( void )
 		goto failed;
 	}
 
-	/* Core Profile requires VAO/VBO/EBO; client-side arrays are not legal. */
+	/* Core Profile requires a VAO even when gl_vao is set to 0. */
 	if( glConfig.context == CONTEXT_TYPE_GL_CORE )
 	{
+		if( gl_vao.value == 0.0f )
+			gEngfuncs.Con_Printf( "Studio GLSL: gl_vao 0 ignored in Core Profile; VAO is mandatory\\n" );
 		GLint old_vao = 0;
 		if( !GL_Support( GL_ARB_VERTEX_ARRAY_OBJECT_EXT ) || !GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT ) )
 			goto failed;
@@ -2846,7 +2848,8 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		GLintptrARB normal_offset, tangent_offset, texcoord_offset, color_offset;
 		GLfloat normal_matrix[9];
 		qboolean use_ebo = ( gl_ebo.value != 0.0f );
-		uint drawverts = use_ebo ? g_studio.numverts : ( g_studio.numelems - startelems );
+		uint draw_count = g_studio.numelems - startelems;
+		uint drawverts = use_ebo ? g_studio.numverts : draw_count;
 		uint i;
 
 		/* A Core Profile context cannot render without a VAO. gl_vao 0 is
@@ -2865,8 +2868,8 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 					return;
 				VectorCopy( g_studio.arrayverts[source], g_studio.core_arrayverts[i] );
 				VectorCopy( g_studio.arraynormals[source], g_studio.core_arraynormals[i] );
-				Vector4Copy( g_studio.arraytangents[source], g_studio.core_arraytangents[i] );
-				Vector2Copy( g_studio.arraycoord[source], g_studio.core_arraycoord[i] );
+				memcpy( g_studio.core_arraytangents[i], g_studio.arraytangents[source], sizeof( g_studio.core_arraytangents[i] ));
+				memcpy( g_studio.core_arraycoord[i], g_studio.arraycoord[source], sizeof( g_studio.core_arraycoord[i] ));
 				memcpy( g_studio.core_arraycolor[i], g_studio.arraycolor[source], sizeof( g_studio.core_arraycolor[i] ));
 			}
 		}
@@ -2936,7 +2939,7 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		pglUniform1iARB( pglGetUniformLocationARB( g_studio_shader.program, "u_UseNormalLighting" ), 0 );
 
 		if( use_ebo )
-			pglDrawElements( GL_TRIANGLES, (GLsizei)drawverts, GL_UNSIGNED_SHORT, (const GLvoid *)0 );
+			pglDrawElements( GL_TRIANGLES, (GLsizei)draw_count, GL_UNSIGNED_SHORT, (const GLvoid *)0 );
 		else
 			pglDrawArrays( GL_TRIANGLES, 0, (GLsizei)drawverts );
 
