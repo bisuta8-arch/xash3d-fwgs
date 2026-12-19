@@ -34,7 +34,9 @@ CVAR_DEFINE_AUTO( gl_watershader, "0", FCVAR_GLCONFIG, "enable animated ripple d
 CVAR_DEFINE_AUTO( r_fresnel, "0", FCVAR_GLCONFIG, "enable real-time environment Fresnel reflections on studio models (0-1)" );
 CVAR_DEFINE_AUTO( gl_fog, "1", FCVAR_GLCONFIG, "allow for rendering fog using built-in OpenGL fog implementation" );
 CVAR_DEFINE_AUTO( gl_litwater_force, "0", FCVAR_GLCONFIG, "force enable lightmapped water, even if support not declared in the map" );
-CVAR_DEFINE_AUTO( r_lighting_ambient, "0.3", FCVAR_GLCONFIG, "map ambient lighting scale" );
+CVAR_DEFINE_AUTO( r_lighting_ambient, "0.3", FCVAR_GLCONFIG, "map ambient floor for extended lighting (0-1)" );
+CVAR_DEFINE_AUTO( r_lighting_modulate, "1", FCVAR_GLCONFIG, "global world and Studio lighting multiplier (0-4)" );
+CVAR_DEFINE_AUTO( r_lighting_extended, "0", FCVAR_GLCONFIG, "enable extended ambient lighting on Studio models (0-1)" );
 CVAR_DEFINE_AUTO( r_detailtextures, "1", FCVAR_GLCONFIG, "enable detail textures support" );
 CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
 CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)" );
@@ -1243,6 +1245,8 @@ GL_InitCommands
 static void GL_InitCommands( void )
 {
 	gEngfuncs.Cvar_RegisterVariable( &r_lighting_ambient );
+	gEngfuncs.Cvar_RegisterVariable( &r_lighting_modulate );
+	gEngfuncs.Cvar_RegisterVariable( &r_lighting_extended );
 	gEngfuncs.Cvar_RegisterVariable( &r_novis );
 	gEngfuncs.Cvar_RegisterVariable( &r_nocull );
 	gEngfuncs.Cvar_RegisterVariable( &r_detailtextures );
