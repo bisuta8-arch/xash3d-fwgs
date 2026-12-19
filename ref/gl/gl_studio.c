@@ -1615,6 +1615,13 @@ static void R_StudioSetupLighting( alight_t *plight )
 		scale = RI.currententity->curstate.scale;
 
 	g_studio.ambientlight = plight->ambientlight;
+	// Extended lighting adds the configured map ambient as a floor for Studio
+	// models. The default remains disabled to preserve legacy lighting.
+	if( r_lighting_extended.value > 0.0f )
+	{
+		float environment = bound( 0.0f, r_lighting_ambient.value, 1.0f ) * 255.0f;
+		g_studio.ambientlight = Q_max( g_studio.ambientlight, environment );
+	}
 	if( r_studio_lighting_environment.value > 0.0f )
 	{
 		float environment = bound( 0.0f, r_lighting_ambient.value, 1.0f ) * 255.0f;
@@ -1692,6 +1699,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
 	case 4: illum *= 4.0f; break;
 	default: break;
 	}
+	illum *= bound( 0.0f, r_lighting_modulate.value, 4.0f );
 	illum = Q_min( illum, 255.0f );
 
 	*lv = LightToTexGamma( illum * 4 ) / 1023.0f;
