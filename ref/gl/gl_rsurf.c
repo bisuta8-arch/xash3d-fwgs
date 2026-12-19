@@ -748,6 +748,9 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 	else
 		lightscale = ( pow( 2.0f, 1.0f / v_lightgamma->value ) * 256 ) + 0.5;
 
+	// Keep 1.0 as the legacy result; clamp the user multiplier to a safe range.
+	lightscale = Q_rint( lightscale * bound( 0.0f, r_lighting_modulate.value, 4.0f ));
+
 	int map;
 	qboolean init = false;
 
