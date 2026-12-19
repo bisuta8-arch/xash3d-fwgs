@@ -372,7 +372,7 @@ static void R_StudioShaderInit( void )
 	if( glConfig.context == CONTEXT_TYPE_GL_CORE )
 	{
 		if( gl_vao.value == 0.0f )
-			gEngfuncs.Con_Printf( "Studio GLSL: gl_vao 0 ignored in Core Profile; VAO is mandatory\\n" );
+			gEngfuncs.Con_Printf( "Studio GLSL: gl_vao 0 ignored in Core Profile; VAO is mandatory\n" );
 		GLint old_vao = 0;
 		if( !GL_Support( GL_ARB_VERTEX_ARRAY_OBJECT_EXT ) || !GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT ) )
 			goto failed;
