@@ -151,7 +151,7 @@ typedef struct
 CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw order for additive meshes" );
 CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
 CVAR_DEFINE_AUTO( r_studio_shader, "0", FCVAR_GLCONFIG, "use GLSL for Studio model draw submission when supported" );
-CVAR_DEFINE_AUTO( r_studio_drawnormals, "0", FCVAR_GLCONFIG, "draw Studio model vertex normals (compatibility renderer)" );
+CVAR_DEFINE_AUTO( r_studio_drawnormals, "0", FCVAR_GLCONFIG, "draw Studio model vertex normals (compatibility and Core Profile renderers)" );
 CVAR_DEFINE_AUTO( gl_vao, "1", FCVAR_GLCONFIG, "use vertex array objects when supported (Core Profile requires VAO)" );
 CVAR_DEFINE_AUTO( gl_ebo, "1", FCVAR_GLCONFIG, "use element buffer objects for Studio Core Profile draws" );
 CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
@@ -225,8 +225,8 @@ static const char *R_StudioShaderFragmentSource( void )
 		return
 			"#version 330 core\n"
 			"in vec2 v_TexCoord; in vec4 v_Color; in vec3 v_Normal; in vec4 v_Tangent; out vec4 out_Color;\n"
-			"uniform sampler2D u_DiffuseMap; uniform int u_UseVertexColor; uniform int u_UseNormalLighting;\n"
-			"void main(){ out_Color=texture(u_DiffuseMap,v_TexCoord)*(u_UseVertexColor!=0?v_Color:vec4(1.0)); if(u_UseNormalLighting!=0){ float ndl=max(dot(normalize(v_Normal),normalize(vec3(0.25,0.5,0.85))),0.0); out_Color.rgb*=0.25+0.75*ndl; } }\n";
+			"uniform sampler2D u_DiffuseMap; uniform int u_UseVertexColor; uniform int u_UseNormalLighting; uniform int u_DrawNormals;\n"
+			"void main(){ if(u_DrawNormals!=0){ out_Color=vec4(1.0,0.12,0.02,1.0); return; } out_Color=texture(u_DiffuseMap,v_TexCoord)*(u_UseVertexColor!=0?v_Color:vec4(1.0)); if(u_UseNormalLighting!=0){ float ndl=max(dot(normalize(v_Normal),normalize(vec3(0.25,0.5,0.85))),0.0); out_Color.rgb*=0.25+0.75*ndl; } }\n";
 #if XASH_GLES
 	return
 		"precision mediump float; varying vec2 v_TexCoord; varying vec4 v_Color;\n"
@@ -2980,11 +2980,41 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		pglUniform1iARB( pglGetUniformLocationARB( g_studio_shader.program, "u_UseVertexColor" ),
 			( g_nForceFaceFlags & STUDIO_NF_CHROME ) ? 0 : 1 );
 		pglUniform1iARB( pglGetUniformLocationARB( g_studio_shader.program, "u_UseNormalLighting" ), 0 );
+		pglUniform1iARB( pglGetUniformLocationARB( g_studio_shader.program, "u_DrawNormals" ), 0 );
 
 		if( use_ebo )
 			pglDrawElements( GL_TRIANGLES, (GLsizei)draw_count, GL_UNSIGNED_SHORT, (const GLvoid *)0 );
 		else
 			pglDrawArrays( GL_TRIANGLES, 0, (GLsizei)drawverts );
+
+		/* Core Profile debug overlay: draw object-space normal segments with GLSL. */
+		if( r_studio_drawnormals.value > 0.0f && startelems == 0 &&
+			g_studio.numverts > 0 && g_studio.numverts <= MAXSTUDIOVERTS )
+		{
+			uint n;
+			uint lineverts = g_studio.numverts * 2;
+			GLsizeiptrARB line_bytes = (GLsizeiptrARB)( lineverts * sizeof( vec3_t ));
+			GLint drawnormals_location = pglGetUniformLocationARB( g_studio_shader.program, "u_DrawNormals" );
+
+			for( n = 0; n < g_studio.numverts; n++ )
+			{
+				VectorCopy( g_studio.arrayverts[n], g_studio.core_arrayverts[n * 2] );
+				VectorMA( g_studio.arrayverts[n], 2.0f, g_studio.arraynormals[n], g_studio.core_arrayverts[n * 2 + 1] );
+			}
+
+			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, g_studio_shader.vbo );
+			pglBufferDataARB( GL_ARRAY_BUFFER_ARB, line_bytes, g_studio.core_arrayverts, GL_STREAM_DRAW_ARB );
+			pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, sizeof( vec3_t ), (const GLvoid *)0 );
+			pglDisableVertexAttribArrayARB( 1 );
+			pglDisableVertexAttribArrayARB( 2 );
+			pglDisableVertexAttribArrayARB( 3 );
+			pglDisableVertexAttribArrayARB( 4 );
+			if( drawnormals_location >= 0 )
+				pglUniform1iARB( drawnormals_location, 1 );
+			pglDrawArrays( GL_LINES, 0, (GLsizei)lineverts );
+			if( drawnormals_location >= 0 )
+				pglUniform1iARB( drawnormals_location, 0 );
+		}
 
 		/* Restore the caller's VAO, array buffer, program and active texture. */
 		pglBindVertexArray( old_vao );
