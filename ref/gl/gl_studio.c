@@ -187,12 +187,12 @@ static const char *R_StudioShaderVertexSource( void )
 			"#version 330 core\n"
 			"layout(location=0) in vec3 a_Position;\n"
 			"layout(location=1) in vec3 a_Normal;\n"
-			"layout(location=3) in vec2 a_TexCoord;\n"
+			"layout(location=2) in vec4 a_Tangent;\n\t\t\t"layout(location=3) in vec2 a_TexCoord;\n"
 			"layout(location=4) in vec4 a_Color;\n"
 			"uniform mat4 u_Model; uniform mat4 u_View; uniform mat4 u_Projection;\n"
 			"uniform mat3 u_NormalMatrix;\n"
-			"out vec2 v_TexCoord; out vec4 v_Color; out vec3 v_Normal;\n"
-			"void main(){ v_Normal=normalize(u_NormalMatrix*a_Normal); gl_Position=u_Projection*u_View*u_Model*vec4(a_Position,1.0); v_TexCoord=a_TexCoord; v_Color=a_Color; }\n";
+			"out vec2 v_TexCoord; out vec4 v_Color; out vec3 v_Normal; out vec4 v_Tangent;\n"
+			"void main(){ v_Normal=normalize(u_NormalMatrix*a_Normal); v_Tangent=vec4(normalize(u_NormalMatrix*a_Tangent.xyz),a_Tangent.w); gl_Position=u_Projection*u_View*u_Model*vec4(a_Position,1.0); v_TexCoord=a_TexCoord; v_Color=a_Color; }\n";
 #if XASH_GLES
 	return
 		"attribute vec3 a_Position; attribute vec3 a_Normal; attribute vec4 a_Tangent;\n"
@@ -214,7 +214,7 @@ static const char *R_StudioShaderFragmentSource( void )
 	if( glConfig.context == CONTEXT_TYPE_GL_CORE )
 		return
 			"#version 330 core\n"
-			"in vec2 v_TexCoord; in vec4 v_Color; in vec3 v_Normal; out vec4 out_Color;\n"
+			"in vec2 v_TexCoord; in vec4 v_Color; in vec3 v_Normal; in vec4 v_Tangent; out vec4 out_Color;\n"
 			"uniform sampler2D u_DiffuseMap; uniform int u_UseVertexColor; uniform int u_UseNormalLighting;\n"
 			"void main(){ out_Color=texture(u_DiffuseMap,v_TexCoord)*(u_UseVertexColor!=0?v_Color:vec4(1.0)); if(u_UseNormalLighting!=0){ float ndl=max(dot(normalize(v_Normal),normalize(vec3(0.25,0.5,0.85))),0.0); out_Color.rgb*=0.25+0.75*ndl; } }\n";
 #if XASH_GLES
@@ -2827,8 +2827,8 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		GLint old_program = 0, old_vao = 0, old_array_buffer = 0;
 		GLint old_active_texture = GL_TEXTURE0_ARB;
 		GLint model_location, view_location, projection_location, normal_location;
-		GLsizeiptrARB position_bytes, normal_bytes, texcoord_bytes, color_bytes, index_bytes;
-		GLintptrARB normal_offset, texcoord_offset, color_offset;
+		GLsizeiptrARB position_bytes, normal_bytes, tangent_bytes, texcoord_bytes, color_bytes, index_bytes;
+		GLintptrARB normal_offset, tangent_offset, texcoord_offset, color_offset;
 		GLfloat normal_matrix[9];
 
 		if( !g_studio_shader.vao || !g_studio_shader.vbo || !g_studio_shader.ebo )
@@ -2841,19 +2841,22 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 
 		position_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( vec3_t ));
 		normal_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( vec3_t ));
+		tangent_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( vec4_t ));
 		texcoord_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( vec2_t ));
 		color_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( g_studio.arraycolor[0] ));
 		index_bytes = (GLsizeiptrARB)( g_studio.numelems * sizeof( unsigned short ));
 		normal_offset = (GLintptrARB)position_bytes;
-		texcoord_offset = (GLintptrARB)( position_bytes + normal_bytes );
-		color_offset = (GLintptrARB)( position_bytes + normal_bytes + texcoord_bytes );
+		tangent_offset = (GLintptrARB)( position_bytes + normal_bytes );
+		texcoord_offset = (GLintptrARB)( position_bytes + normal_bytes + tangent_bytes );
+		color_offset = (GLintptrARB)( position_bytes + normal_bytes + tangent_bytes + texcoord_bytes );
 
 		pglUseProgramObjectARB( g_studio_shader.program );
 		pglBindVertexArray( g_studio_shader.vao );
 		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, g_studio_shader.vbo );
-		pglBufferDataARB( GL_ARRAY_BUFFER_ARB, position_bytes + normal_bytes + texcoord_bytes + color_bytes, NULL, GL_STREAM_DRAW_ARB );
+		pglBufferDataARB( GL_ARRAY_BUFFER_ARB, position_bytes + normal_bytes + tangent_bytes + texcoord_bytes + color_bytes, NULL, GL_STREAM_DRAW_ARB );
 		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, 0, position_bytes, g_studio.arrayverts );
 		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, normal_offset, normal_bytes, g_studio.arraynormals );
+		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, tangent_offset, tangent_bytes, g_studio.arraytangents );
 		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, texcoord_offset, texcoord_bytes, g_studio.arraycoord );
 		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, color_offset, color_bytes, g_studio.arraycolor );
 
@@ -2861,6 +2864,8 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, sizeof( vec3_t ), (const GLvoid *)0 );
 		pglEnableVertexAttribArrayARB( 1 );
 		pglVertexAttribPointerARB( 1, 3, GL_FLOAT, GL_FALSE, sizeof( vec3_t ), (const GLvoid *)normal_offset );
+		pglEnableVertexAttribArrayARB( 2 );
+		pglVertexAttribPointerARB( 2, 4, GL_FLOAT, GL_FALSE, sizeof( vec4_t ), (const GLvoid *)tangent_offset );
 		pglEnableVertexAttribArrayARB( 3 );
 		pglVertexAttribPointerARB( 3, 2, GL_FLOAT, GL_FALSE, sizeof( vec2_t ), (const GLvoid *)texcoord_offset );
 		pglEnableVertexAttribArrayARB( 4 );
