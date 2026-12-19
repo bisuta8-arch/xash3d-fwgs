@@ -187,7 +187,8 @@ static const char *R_StudioShaderVertexSource( void )
 			"#version 330 core\n"
 			"layout(location=0) in vec3 a_Position;\n"
 			"layout(location=1) in vec3 a_Normal;\n"
-			"layout(location=2) in vec4 a_Tangent;\n\t\t\t"layout(location=3) in vec2 a_TexCoord;\n"
+			"layout(location=2) in vec4 a_Tangent;\n"
+			"layout(location=3) in vec2 a_TexCoord;\n"
 			"layout(location=4) in vec4 a_Color;\n"
 			"uniform mat4 u_Model; uniform mat4 u_View; uniform mat4 u_Projection;\n"
 			"uniform mat3 u_NormalMatrix;\n"
@@ -2719,6 +2720,8 @@ static void R_StudioBuildArrayFloatMesh( short *ptricmds, vec3_t *pstudionorms )
 
 			VectorCopy( g_studio.verts[ptricmds[0]], g_studio.arrayverts[g_studio.numverts] );
 			VectorCopy( pstudionorms[ptricmds[1]], g_studio.arraynormals[g_studio.numverts] );
+			VectorSet( g_studio.arraytangents[g_studio.numverts], 1.0f, 0.0f, 0.0f );
+			g_studio.arraytangents[g_studio.numverts][3] = 1.0f;
 			g_studio.numverts++;
 		}
 	}
@@ -2769,6 +2772,8 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
 				VectorMA( av, scale, lv, vert );
 				VectorCopy( vert, g_studio.arrayverts[g_studio.numverts] );
 				VectorCopy( lv, g_studio.arraynormals[g_studio.numverts] );
+				VectorSet( g_studio.arraytangents[g_studio.numverts], 1.0f, 0.0f, 0.0f );
+				g_studio.arraytangents[g_studio.numverts][3] = 1.0f;
 			}
 			else
 			{
@@ -2777,6 +2782,8 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
 
 				VectorCopy( g_studio.verts[ptricmds[0]], g_studio.arrayverts[g_studio.numverts] );
 				VectorCopy( pstudionorms[ptricmds[1]], g_studio.arraynormals[g_studio.numverts] );
+				VectorSet( g_studio.arraytangents[g_studio.numverts], 1.0f, 0.0f, 0.0f );
+				g_studio.arraytangents[g_studio.numverts][3] = 1.0f;
 			}
 
 			g_studio.arraycoord[g_studio.numverts][0] = g_studio.chrome[idx][0] * s;
