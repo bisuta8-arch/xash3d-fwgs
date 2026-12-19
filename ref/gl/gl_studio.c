@@ -2917,6 +2917,11 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, g_studio_shader.ebo );
 			pglBufferDataARB( GL_ELEMENT_ARRAY_BUFFER_ARB, index_bytes, &g_studio.arrayelems[startelems], GL_STREAM_DRAW_ARB );
 		}
+		else
+		{
+			/* Detach the EBO from our private VAO for the gl_ebo 0 path. */
+			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
+		}
 
 		model_location = pglGetUniformLocationARB( g_studio_shader.program, "u_Model" );
 		view_location = pglGetUniformLocationARB( g_studio_shader.program, "u_View" );
