@@ -136,6 +136,12 @@ typedef struct
 	vec4_t			arraytangents[MAXSTUDIOVERTS];
 	vec2_t			arraycoord[MAXSTUDIOVERTS];
 	unsigned short	arrayelems[MAXSTUDIOVERTS*6];
+	/* Expanded streams used by the Core Profile gl_ebo 0 fallback. */
+	vec3_t			core_arrayverts[MAXSTUDIOVERTS*6];
+	vec3_t			core_arraynormals[MAXSTUDIOVERTS*6];
+	vec4_t			core_arraytangents[MAXSTUDIOVERTS*6];
+	vec2_t			core_arraycoord[MAXSTUDIOVERTS*6];
+	GLubyte			core_arraycolor[MAXSTUDIOVERTS*6][4];
 	GLubyte			arraycolor[MAXSTUDIOVERTS][4];
 	uint			numverts;
 	uint			numelems;
@@ -145,6 +151,8 @@ typedef struct
 CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw order for additive meshes" );
 CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
 CVAR_DEFINE_AUTO( r_studio_shader, "0", FCVAR_GLCONFIG, "use GLSL for Studio model draw submission when supported" );
+CVAR_DEFINE_AUTO( gl_vao, "1", FCVAR_GLCONFIG, "use vertex array objects when supported (Core Profile requires VAO)" );
+CVAR_DEFINE_AUTO( gl_ebo, "1", FCVAR_GLCONFIG, "use element buffer objects for Studio Core Profile draws" );
 CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
 static cvar_t			*cl_righthand = NULL;
 
@@ -2834,24 +2842,47 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		GLint old_program = 0, old_vao = 0, old_array_buffer = 0;
 		GLint old_active_texture = GL_TEXTURE0_ARB;
 		GLint model_location, view_location, projection_location, normal_location;
-		GLsizeiptrARB position_bytes, normal_bytes, tangent_bytes, texcoord_bytes, color_bytes, index_bytes;
+		GLsizeiptrARB position_bytes, normal_bytes, tangent_bytes, texcoord_bytes, color_bytes, index_bytes = 0;
 		GLintptrARB normal_offset, tangent_offset, texcoord_offset, color_offset;
 		GLfloat normal_matrix[9];
+		qboolean use_ebo = ( gl_ebo.value != 0.0f );
+		uint drawverts = use_ebo ? g_studio.numverts : ( g_studio.numelems - startelems );
+		uint i;
 
-		if( !g_studio_shader.vao || !g_studio_shader.vbo || !g_studio_shader.ebo )
+		/* A Core Profile context cannot render without a VAO. gl_vao 0 is
+		 * therefore advisory there; the renderer keeps its private VAO bound. */
+		if( !g_studio_shader.vao || !g_studio_shader.vbo || ( use_ebo && !g_studio_shader.ebo ))
 			return;
+
+		if( !use_ebo )
+		{
+			if( drawverts > MAXSTUDIOVERTS * 6 )
+				return;
+			for( i = 0; i < drawverts; i++ )
+			{
+				uint source = g_studio.arrayelems[startelems + i];
+				if( source >= g_studio.numverts )
+					return;
+				VectorCopy( g_studio.arrayverts[source], g_studio.core_arrayverts[i] );
+				VectorCopy( g_studio.arraynormals[source], g_studio.core_arraynormals[i] );
+				Vector4Copy( g_studio.arraytangents[source], g_studio.core_arraytangents[i] );
+				Vector2Copy( g_studio.arraycoord[source], g_studio.core_arraycoord[i] );
+				memcpy( g_studio.core_arraycolor[i], g_studio.arraycolor[source], sizeof( g_studio.core_arraycolor[i] ));
+			}
+		}
 
 		pglGetIntegerv( GL_CURRENT_PROGRAM, &old_program );
 		pglGetIntegerv( GL_VERTEX_ARRAY_BINDING, &old_vao );
 		pglGetIntegerv( GL_ARRAY_BUFFER_BINDING_ARB, &old_array_buffer );
 		pglGetIntegerv( GL_ACTIVE_TEXTURE_ARB, &old_active_texture );
 
-		position_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( vec3_t ));
-		normal_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( vec3_t ));
-		tangent_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( vec4_t ));
-		texcoord_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( vec2_t ));
-		color_bytes = (GLsizeiptrARB)( g_studio.numverts * sizeof( g_studio.arraycolor[0] ));
-		index_bytes = (GLsizeiptrARB)( g_studio.numelems * sizeof( unsigned short ));
+		position_bytes = (GLsizeiptrARB)( drawverts * sizeof( vec3_t ));
+		normal_bytes = (GLsizeiptrARB)( drawverts * sizeof( vec3_t ));
+		tangent_bytes = (GLsizeiptrARB)( drawverts * sizeof( vec4_t ));
+		texcoord_bytes = (GLsizeiptrARB)( drawverts * sizeof( vec2_t ));
+		color_bytes = (GLsizeiptrARB)( drawverts * sizeof( g_studio.arraycolor[0] ));
+		if( use_ebo )
+			index_bytes = (GLsizeiptrARB)( ( g_studio.numelems - startelems ) * sizeof( unsigned short ));
 		normal_offset = (GLintptrARB)position_bytes;
 		tangent_offset = (GLintptrARB)( position_bytes + normal_bytes );
 		texcoord_offset = (GLintptrARB)( position_bytes + normal_bytes + tangent_bytes );
@@ -2861,11 +2892,11 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		pglBindVertexArray( g_studio_shader.vao );
 		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, g_studio_shader.vbo );
 		pglBufferDataARB( GL_ARRAY_BUFFER_ARB, position_bytes + normal_bytes + tangent_bytes + texcoord_bytes + color_bytes, NULL, GL_STREAM_DRAW_ARB );
-		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, 0, position_bytes, g_studio.arrayverts );
-		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, normal_offset, normal_bytes, g_studio.arraynormals );
-		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, tangent_offset, tangent_bytes, g_studio.arraytangents );
-		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, texcoord_offset, texcoord_bytes, g_studio.arraycoord );
-		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, color_offset, color_bytes, g_studio.arraycolor );
+		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, 0, position_bytes, use_ebo ? (const void *)g_studio.arrayverts : (const void *)g_studio.core_arrayverts );
+		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, normal_offset, normal_bytes, use_ebo ? (const void *)g_studio.arraynormals : (const void *)g_studio.core_arraynormals );
+		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, tangent_offset, tangent_bytes, use_ebo ? (const void *)g_studio.arraytangents : (const void *)g_studio.core_arraytangents );
+		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, texcoord_offset, texcoord_bytes, use_ebo ? (const void *)g_studio.arraycoord : (const void *)g_studio.core_arraycoord );
+		pglBufferSubDataARB( GL_ARRAY_BUFFER_ARB, color_offset, color_bytes, use_ebo ? (const void *)g_studio.arraycolor : (const void *)g_studio.core_arraycolor );
 
 		pglEnableVertexAttribArrayARB( 0 );
 		pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, sizeof( vec3_t ), (const GLvoid *)0 );
@@ -2878,8 +2909,11 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		pglEnableVertexAttribArrayARB( 4 );
 		pglVertexAttribPointerARB( 4, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof( g_studio.arraycolor[0] ), (const GLvoid *)color_offset );
 
-		pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, g_studio_shader.ebo );
-		pglBufferDataARB( GL_ELEMENT_ARRAY_BUFFER_ARB, index_bytes, g_studio.arrayelems, GL_STREAM_DRAW_ARB );
+		if( use_ebo )
+		{
+			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, g_studio_shader.ebo );
+			pglBufferDataARB( GL_ELEMENT_ARRAY_BUFFER_ARB, index_bytes, &g_studio.arrayelems[startelems], GL_STREAM_DRAW_ARB );
+		}
 
 		model_location = pglGetUniformLocationARB( g_studio_shader.program, "u_Model" );
 		view_location = pglGetUniformLocationARB( g_studio_shader.program, "u_View" );
@@ -2901,8 +2935,10 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 			( g_nForceFaceFlags & STUDIO_NF_CHROME ) ? 0 : 1 );
 		pglUniform1iARB( pglGetUniformLocationARB( g_studio_shader.program, "u_UseNormalLighting" ), 0 );
 
-		pglDrawElements( GL_TRIANGLES, (GLsizei)( g_studio.numelems - startelems ), GL_UNSIGNED_SHORT,
-			(const GLvoid *)( startelems * sizeof( unsigned short )) );
+		if( use_ebo )
+			pglDrawElements( GL_TRIANGLES, (GLsizei)drawverts, GL_UNSIGNED_SHORT, (const GLvoid *)0 );
+		else
+			pglDrawArrays( GL_TRIANGLES, 0, (GLsizei)drawverts );
 
 		/* Restore the caller's VAO, array buffer, program and active texture. */
 		pglBindVertexArray( old_vao );
