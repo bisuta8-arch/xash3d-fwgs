@@ -184,7 +184,7 @@ typedef struct studio_shader_state_s
 	GLhandleARB vertex_shader;
 	GLhandleARB fragment_shader;
 	qboolean initialized;
-	GLuint vao, vbo, ebo;
+	GLuint vao, vbo, ebo, debug_vao;
 } studio_shader_state_t;
 
 static studio_shader_state_t g_studio_shader;
@@ -281,6 +281,11 @@ static qboolean R_StudioCompileShader( GLhandleARB shader, const char *source )
 
 static void R_StudioShaderDeleteProgram( void )
 {
+	if( g_studio_shader.debug_vao )
+	{
+		pglDeleteVertexArrays( 1, &g_studio_shader.debug_vao );
+		g_studio_shader.debug_vao = 0;
+	}
 	if( g_studio_shader.vao )
 	{
 		pglDeleteVertexArrays( 1, &g_studio_shader.vao );
@@ -379,9 +384,10 @@ static void R_StudioShaderInit( void )
 			goto failed;
 		pglGetIntegerv( GL_VERTEX_ARRAY_BINDING, &old_vao );
 		pglGenVertexArrays( 1, &g_studio_shader.vao );
+		pglGenVertexArrays( 1, &g_studio_shader.debug_vao );
 		pglGenBuffersARB( 1, &g_studio_shader.vbo );
 		pglGenBuffersARB( 1, &g_studio_shader.ebo );
-		if( !g_studio_shader.vao || !g_studio_shader.vbo || !g_studio_shader.ebo )
+		if( !g_studio_shader.vao || !g_studio_shader.debug_vao || !g_studio_shader.vbo || !g_studio_shader.ebo )
 			goto failed;
 		pglBindVertexArray( g_studio_shader.vao );
 		pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, g_studio_shader.ebo );
@@ -3002,6 +3008,8 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 				VectorMA( g_studio.arrayverts[n], 2.0f, g_studio.arraynormals[n], g_studio.core_arrayverts[n * 2 + 1] );
 			}
 
+			/* Keep diagnostic attribute state out of the material VAO. */
+			pglBindVertexArray( g_studio_shader.debug_vao );
 			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, g_studio_shader.vbo );
 			pglBufferDataARB( GL_ARRAY_BUFFER_ARB, line_bytes, g_studio.core_arrayverts, GL_STREAM_DRAW_ARB );
 			pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, sizeof( vec3_t ), (const GLvoid *)0 );
