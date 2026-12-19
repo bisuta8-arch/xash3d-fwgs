@@ -8,7 +8,6 @@ jobs:
 #      run: rm -rf .* || true
   build:
     runs-on: ${{ matrix.os }}
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -119,7 +118,6 @@ jobs:
       run: bash scripts/gha/validate_sailfish.sh
   flatpak:
     runs-on: ubuntu-latest
-    continue-on-error: true
     strategy:
       matrix:
         include:
