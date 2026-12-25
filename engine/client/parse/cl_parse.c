@@ -904,7 +904,7 @@ static void CL_ParseServerData( sizebuf_t *msg, connprotocol_t proto )
 	if( CRC32_MapFile( &cl.worldmapCRC, mapfile, cl.maxclients > 1 ))
 	{
 		// validate map checksum
-		if( cl.worldmapCRC != cl.checksum )
+		if( cl.worldmapCRC != cl.checksum && ( !COM_IsGoldSrcProtocol( proto ) || cl.maxclients > 1 ))
 		{
 			Con_Printf( S_ERROR "Your map [%s] differs from the server's.\n", clgame.mapname );
 			CL_Disconnect_f(); // for local game, call EndGame
