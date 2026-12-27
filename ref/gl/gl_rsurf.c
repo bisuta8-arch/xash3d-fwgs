@@ -2702,7 +2702,10 @@ void R_GenerateVBO( void )
 
 					VectorCopy( v, vbo->array[len + l].pos );
 					VectorCopy( surfaceNormal, vbo->array[len + l].normal );
-					Vector4Copy( surfaceTangent, vbo->array[len + l].tangent );
+					vbo->array[len + l].tangent[0] = surfaceTangent[0];
+					vbo->array[len + l].tangent[1] = surfaceTangent[1];
+					vbo->array[len + l].tangent[2] = surfaceTangent[2];
+					vbo->array[len + l].tangent[3] = surfaceTangent[3];
 					vbo->array[len + l].gl_tc[0] = v[3];
 					vbo->array[len + l].gl_tc[1] = v[4];
 					vbo->array[len + l].lm_tc[0] = v[5];
