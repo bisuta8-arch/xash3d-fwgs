@@ -24,7 +24,7 @@ popd
 
 echo "Download all needed tools and NDK"
 yes | sdk/tools/bin/sdkmanager --licenses >/dev/null 2>&1 || true
-sdk/tools/bin/sdkmanager --install "build-tools;29.0.1" "platform-tools" "platforms;android-29"
+sdk/tools/bin/sdkmanager --install "build-tools;36.0.0" "platform-tools" "platforms;android-36"
 
 # NDK r20b provides the unified LLVM toolchain and libc++ for supported ABIs.
 wget -q "https://dl.google.com/android/repository/android-ndk-r20b-linux-x86_64.zip" -O ndk.zip
@@ -34,16 +34,34 @@ mv android-ndk-r20b sdk/ndk-bundle
 echo "Download Xash3D FWGS Android source"
 git clone --depth 1 https://github.com/FWGS/xash3d-android-project -b waf android
 
-# Fix the upstream POSIX-sh test in compile.sh.
+# Patch the legacy Android build scripts for current SDK tooling.
 python3 - <<'PY'
 from pathlib import Path
-p = Path("android/compile.sh")
-s = p.read_text()
+
+compile_script = Path("android/compile.sh")
+s = compile_script.read_text()
 old = '\tif [ "$TOOLCHAIN" = "host" || "$TOOLCHAIN" = "llvm" ]; then'
 new = '\tif [ "$TOOLCHAIN" = "host" ] || [ "$TOOLCHAIN" = "llvm" ]; then'
 if old not in s:
     raise SystemExit("Expected malformed TOOLCHAIN condition was not found")
-p.write_text(s.replace(old, new))
+s = s.replace(old, new)
+
+# NDK r20b's Clang does not ship Polly; do not pass the obsolete -polly flag.
+s = s.replace('ENGINE_FLAGS="--enable-poly-opt"', 'ENGINE_FLAGS=""')
+s = s.replace('SDK_FLAGS="--enable-poly-opt"', 'SDK_FLAGS=""')
+compile_script.write_text(s)
+
+manifest = Path("android/android/AndroidManifest.xml")
+s = manifest.read_text()
+if 'android:targetSdkVersion="29"' not in s:
+    raise SystemExit("Expected targetSdkVersion 29 was not found")
+manifest.write_text(s.replace('android:targetSdkVersion="29"', 'android:targetSdkVersion="36"'))
+
+android_wscript = Path("android/android/wscript")
+s = android_wscript.read_text()
+if 'target_api = 29' not in s:
+    raise SystemExit("Expected Android build target_api 29 was not found")
+android_wscript.write_text(s.replace('target_api = 29', 'target_api = 36'))
 PY
 
 # The Android helper expects real directories, not symlinks.
