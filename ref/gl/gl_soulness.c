@@ -59,6 +59,7 @@ static soul_bind_buffer_t        soulBindBuffer;
 
 static GLuint soulProgram;
 static GLuint soulTexture;
+static GLuint soulDepthTexture;
 static int soulTextureWidth;
 static int soulTextureHeight;
 static qboolean soulCopyErrorReported;
@@ -66,6 +67,8 @@ static qboolean soulDrawErrorReported;
 static GLint soulSceneSampler = -1;
 static GLint soulTimeUniform = -1;
 static GLint soulResolutionUniform = -1;
+static GLint soulDepthSampler = -1;
+static GLint soulHasDepthUniform = -1;
 static qboolean soulAPIReady;
 static qboolean soulTriedInit;
 
@@ -145,8 +148,10 @@ static qboolean GL_SoulnessInit( void )
 		"precision mediump float;\n"
 		"#endif\n"
 		"uniform sampler2D uScene;\n"
+		"uniform sampler2D uDepth;\n"
 		"uniform vec2 uResolution;\n"
 		"uniform float uTime;\n"
+		"uniform float uHasDepth;\n"
 		"varying vec2 vTexCoord;\n"
 		"void main() {\n"
 		" vec4 src = texture2D(uScene, vTexCoord);\n"
@@ -155,8 +160,20 @@ static qboolean GL_SoulnessInit( void )
 		" cold = (cold - vec3(0.5)) * 1.08 + vec3(0.5);\n"
 		" vec2 p = vTexCoord * 2.0 - 1.0;\n"
 		" float vignette = 1.0 - smoothstep(0.35, 1.55, dot(p, p)) * 0.30;\n"
+		" float depth = texture2D(uDepth, vTexCoord).r;\n"
+		" vec2 px = 1.0 / max(uResolution, vec2(1.0));\n"
+		" float occ = 0.0;\n"
+		" occ += max(depth - texture2D(uDepth, vTexCoord + vec2(px.x, 0.0)).r - 0.0015, 0.0);\n"
+		" occ += max(depth - texture2D(uDepth, vTexCoord - vec2(px.x, 0.0)).r - 0.0015, 0.0);\n"
+		" occ += max(depth - texture2D(uDepth, vTexCoord + vec2(0.0, px.y)).r - 0.0015, 0.0);\n"
+		" occ += max(depth - texture2D(uDepth, vTexCoord - vec2(0.0, px.y)).r - 0.0015, 0.0);\n"
+		" occ += max(depth - texture2D(uDepth, vTexCoord + px).r - 0.0015, 0.0);\n"
+		" occ += max(depth - texture2D(uDepth, vTexCoord - px).r - 0.0015, 0.0);\n"
+		" occ += max(depth - texture2D(uDepth, vTexCoord + vec2(px.x, -px.y)).r - 0.0015, 0.0);\n"
+		" occ += max(depth - texture2D(uDepth, vTexCoord + vec2(-px.x, px.y)).r - 0.0015, 0.0);\n"
+		" float ao = 1.0 - uHasDepth * step(depth, 0.9995) * clamp(occ * 18.0, 0.0, 0.32);\n"
 		" float grain = fract(sin(dot(gl_FragCoord.xy + uResolution * (uTime * 0.0001), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;\n"
-		" vec3 color = cold * vignette + vec3(grain * 0.012);\n"
+		" vec3 color = cold * vignette * ao + vec3(grain * 0.012);\n"
 		" gl_FragColor = vec4(color, src.a);\n"
 		"}\n";
 	GLuint vertex, fragment;
@@ -208,6 +225,8 @@ static qboolean GL_SoulnessInit( void )
 	soulSceneSampler = soulGetUniformLocation( soulProgram, "uScene" );
 	soulTimeUniform = soulGetUniformLocation( soulProgram, "uTime" );
 	soulResolutionUniform = soulGetUniformLocation( soulProgram, "uResolution" );
+	soulDepthSampler = soulGetUniformLocation( soulProgram, "uDepth" );
+	soulHasDepthUniform = soulGetUniformLocation( soulProgram, "uHasDepth" );
 	return true;
 }
 
@@ -219,7 +238,8 @@ void GL_SoulnessApply( void )
 		-1.0f,  1.0f, 0.0f, 1.0f,
 		 1.0f,  1.0f, 1.0f, 1.0f
 	};
-	GLint viewport[4], oldProgram, oldActiveTexture, oldTexture, oldArrayBuffer;
+	GLint viewport[4], oldProgram, oldActiveTexture, oldTexture, oldDepthTextureBinding, oldArrayBuffer;
+	GLfloat hasDepth = 0.0f;
 	GLint oldDepthMask;
 	GLenum glError;
 	GLboolean depthTest, blend, cull, scissor;
@@ -274,6 +294,31 @@ void GL_SoulnessApply( void )
 		glError = pglGetError();
 	}
 
+	soulActiveTexture( GL_TEXTURE1_ARB );
+	pglGetIntegerv( GL_TEXTURE_BINDING_2D, &oldDepthTextureBinding );
+	if( glError == GL_NO_ERROR && GL_Support( GL_DEPTH_TEXTURE ))
+	{
+		if( !soulDepthTexture )
+			pglGenTextures( 1, &soulDepthTexture );
+		pglBindTexture( GL_TEXTURE_2D, soulDepthTexture );
+		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+		if( soulTextureWidth != viewport[2] || soulTextureHeight != viewport[3] )
+			pglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, viewport[2], viewport[3], 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL );
+		if( pglGetError() == GL_NO_ERROR )
+		{
+			pglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], viewport[2], viewport[3] );
+			if( pglGetError() == GL_NO_ERROR )
+				hasDepth = 1.0f;
+		}
+	}
+	else
+	{
+		pglBindTexture( GL_TEXTURE_2D, oldDepthTextureBinding );
+	}
+
 	if( glError != GL_NO_ERROR )
 	{
 		if( !soulCopyErrorReported )
@@ -286,6 +331,7 @@ void GL_SoulnessApply( void )
 		return;
 	}
 
+	soulActiveTexture( GL_TEXTURE0_ARB );
 	soulBindBuffer( GL_ARRAY_BUFFER_ARB, 0 );
 	pglDisable( GL_DEPTH_TEST );
 	pglDisable( GL_BLEND );
@@ -295,6 +341,8 @@ void GL_SoulnessApply( void )
 
 	soulUseProgram( soulProgram );
 	soulUniform1i( soulSceneSampler, 0 );
+	soulUniform1i( soulDepthSampler, 1 );
+	soulUniform1f( soulHasDepthUniform, hasDepth );
 	soulUniform1f( soulTimeUniform, gp_cl ? gp_cl->time : 0.0f );
 	soulUniform2f( soulResolutionUniform, (float)viewport[2], (float)viewport[3] );
 
@@ -315,6 +363,8 @@ void GL_SoulnessApply( void )
 	soulBindBuffer( GL_ARRAY_BUFFER_ARB, oldArrayBuffer );
 	soulUseProgram( oldProgram );
 	pglBindTexture( GL_TEXTURE_2D, oldTexture );
+	soulActiveTexture( GL_TEXTURE1_ARB );
+	pglBindTexture( GL_TEXTURE_2D, oldDepthTextureBinding );
 	soulActiveTexture( oldActiveTexture );
 
 	pglDepthMask( oldDepthMask );
@@ -330,9 +380,12 @@ void GL_SoulnessShutdown( void )
 		soulDeleteProgram( soulProgram );
 	if( soulTexture )
 		pglDeleteTextures( 1, &soulTexture );
+	if( soulDepthTexture )
+		pglDeleteTextures( 1, &soulDepthTexture );
 
 	soulProgram = 0;
 	soulTexture = 0;
+	soulDepthTexture = 0;
 	soulTextureWidth = 0;
 	soulTextureHeight = 0;
 	soulCopyErrorReported = false;
@@ -340,6 +393,8 @@ void GL_SoulnessShutdown( void )
 	soulSceneSampler = -1;
 	soulTimeUniform = -1;
 	soulResolutionUniform = -1;
+	soulDepthSampler = -1;
+	soulHasDepthUniform = -1;
 	soulAPIReady = false;
 	soulTriedInit = false;
 }
