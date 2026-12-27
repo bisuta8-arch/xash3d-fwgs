@@ -15,7 +15,166 @@ GNU General Public License for more details.
 
 #include "gl_local.h"
 
+#if XASH_GL4ES && XASH_GL_STATIC
+void GL_FakeRTXShutdown( void ) {}
+#endif
+
 #if !XASH_GLES || !XASH_GL_STATIC
+#if XASH_GL4ES && !XASH_GL_STATIC
+static GLhandleARB fake_rtx_program;
+static GLint fake_rtx_scene_loc = -1;
+static GLint fake_rtx_texel_loc = -1;
+static GLint fake_rtx_strength_loc = -1;
+
+static GLhandleARB GL_FakeRTXCompileShader( GLenum type, const char *source )
+{
+	GLhandleARB shader = pglCreateShaderObjectARB( type );
+	GLint compiled = 0;
+
+	if( !shader )
+		return 0;
+
+	pglShaderSourceARB( shader, 1, (const GLcharARB **)&source, NULL );
+	pglCompileShaderARB( shader );
+	pglGetObjectParameterivARB( shader, GL_OBJECT_COMPILE_STATUS_ARB, &compiled );
+
+	if( !compiled )
+	{
+		pglDeleteObjectARB( shader );
+		return 0;
+	}
+
+	return shader;
+}
+
+static qboolean GL_FakeRTXInit( void )
+{
+	static const char vertex_source[] =
+		"attribute vec2 aPosition;\n"
+		"attribute vec2 aTexCoord;\n"
+		"varying vec2 vTexCoord;\n"
+		"void main() { gl_Position = vec4(aPosition, 0.0, 1.0); vTexCoord = aTexCoord; }\n";
+	static const char fragment_source[] =
+		"precision mediump float;\n"
+		"varying vec2 vTexCoord;\n"
+		"uniform sampler2D uScene;\n"
+		"uniform vec2 uTexel;\n"
+		"uniform float uStrength;\n"
+		"float luminance(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }\n"
+		"void main() {\n"
+		" vec3 center = texture2D(uScene, vTexCoord).rgb;\n"
+		" vec2 d = uTexel;\n"
+		" float around = 0.125 * (\n"
+		"  luminance(texture2D(uScene, vTexCoord + vec2(-d.x,-d.y)).rgb) +\n"
+		"  luminance(texture2D(uScene, vTexCoord + vec2( 0.0,-d.y)).rgb) +\n"
+		"  luminance(texture2D(uScene, vTexCoord + vec2( d.x,-d.y)).rgb) +\n"
+		"  luminance(texture2D(uScene, vTexCoord + vec2(-d.x, 0.0)).rgb) +\n"
+		"  luminance(texture2D(uScene, vTexCoord + vec2( d.x, 0.0)).rgb) +\n"
+		"  luminance(texture2D(uScene, vTexCoord + vec2(-d.x, d.y)).rgb) +\n"
+		"  luminance(texture2D(uScene, vTexCoord + vec2( 0.0, d.y)).rgb) +\n"
+		"  luminance(texture2D(uScene, vTexCoord + vec2( d.x, d.y)).rgb));\n"
+		" float contact = max(0.0, around - luminance(center));\n"
+		" float occlusion = clamp(contact * 1.35, 0.0, 0.18) * uStrength;\n"
+		" gl_FragColor = vec4(center * (1.0 - occlusion), 1.0);\n"
+		"}\n";
+	GLhandleARB vertex, fragment;
+	GLint linked = 0;
+
+	if( fake_rtx_program )
+		return true;
+
+	if( !GL_Support( GL_SHADER_OBJECTS_EXT ))
+		return false;
+
+	vertex = GL_FakeRTXCompileShader( GL_VERTEX_SHADER_ARB, vertex_source );
+	if( !vertex )
+		return false;
+
+	fragment = GL_FakeRTXCompileShader( GL_FRAGMENT_SHADER_ARB, fragment_source );
+	if( !fragment )
+	{
+		pglDeleteObjectARB( vertex );
+		return false;
+	}
+
+	fake_rtx_program = pglCreateProgramObjectARB();
+	if( !fake_rtx_program )
+	{
+		pglDeleteObjectARB( vertex );
+		pglDeleteObjectARB( fragment );
+		return false;
+	}
+
+	pglAttachObjectARB( fake_rtx_program, vertex );
+	pglAttachObjectARB( fake_rtx_program, fragment );
+	pglBindAttribLocationARB( fake_rtx_program, 0, "aPosition" );
+	pglBindAttribLocationARB( fake_rtx_program, 1, "aTexCoord" );
+	pglLinkProgramARB( fake_rtx_program );
+	pglGetObjectParameterivARB( fake_rtx_program, GL_OBJECT_LINK_STATUS_ARB, &linked );
+	pglDeleteObjectARB( vertex );
+	pglDeleteObjectARB( fragment );
+
+	if( !linked )
+	{
+		pglDeleteObjectARB( fake_rtx_program );
+		fake_rtx_program = 0;
+		return false;
+	}
+
+	fake_rtx_scene_loc = pglGetUniformLocationARB( fake_rtx_program, "uScene" );
+	fake_rtx_texel_loc = pglGetUniformLocationARB( fake_rtx_program, "uTexel" );
+	fake_rtx_strength_loc = pglGetUniformLocationARB( fake_rtx_program, "uStrength" );
+	return fake_rtx_scene_loc >= 0 && fake_rtx_texel_loc >= 0 && fake_rtx_strength_loc >= 0;
+}
+
+static qboolean GL_DrawFakeRTX( const gl_rendertarget_t *src, const gl_rendertarget_t *dst )
+{
+	GLfloat quad[] = {
+		-1.0f, -1.0f, 0.0f, 0.0f,
+		 1.0f, -1.0f, 1.0f, 0.0f,
+		-1.0f,  1.0f, 0.0f, 1.0f,
+		 1.0f,  1.0f, 1.0f, 1.0f
+	};
+
+	if( !src->texnum || !GL_FakeRTXInit() )
+		return false;
+
+	pglBindFramebuffer( GL_FRAMEBUFFER, dst->fbo );
+	pglViewport( 0, 0, dst->width, dst->height );
+	GL_Cull( GL_NONE );
+	pglDisable( GL_DEPTH_TEST );
+	pglDepthMask( GL_FALSE );
+	pglDisable( GL_BLEND );
+	pglDisable( GL_ALPHA_TEST );
+	pglDisable( GL_FOG );
+
+	GL_Bind( XASH_TEXTURE0, src->texnum );
+	pglUseProgramObjectARB( fake_rtx_program );
+	pglUniform1iARB( fake_rtx_scene_loc, 0 );
+	pglUniform2fARB( fake_rtx_texel_loc, 1.0f / src->width, 1.0f / src->height );
+	pglUniform1fARB( fake_rtx_strength_loc, 0.85f );
+
+	pglVertexAttribPointerARB( 0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( GLfloat ), quad );
+	pglVertexAttribPointerARB( 1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( GLfloat ), quad + 2 );
+	pglEnableVertexAttribArrayARB( 0 );
+	pglEnableVertexAttribArrayARB( 1 );
+	pglDrawArrays( GL_TRIANGLE_STRIP, 0, 4 );
+	pglDisableVertexAttribArrayARB( 0 );
+	pglDisableVertexAttribArrayARB( 1 );
+	pglUseProgramObjectARB( 0 );
+
+	return true;
+}
+
+void GL_FakeRTXShutdown( void )
+{
+	if( fake_rtx_program )
+		pglDeleteObjectARB( fake_rtx_program );
+
+	fake_rtx_program = 0;
+	fake_rtx_scene_loc = fake_rtx_texel_loc = fake_rtx_strength_loc = -1;
+}
+#endif // XASH_GL4ES && !XASH_GL_STATIC
 static void GL_FreeRenderTarget( gl_rendertarget_t *target )
 {
 	if( target->fbo )
@@ -199,12 +358,22 @@ void GL_CheckRenderTargets( void )
 	int width, height;
 	float scale = bound( 0.1f, r_scene_scale.value, 8.0f );
 	qboolean wanted = scale != 1.0f;
+#if XASH_GL4ES
+	wanted = wanted || r_fake_rtx.value != 0.0f;
+#endif
 
 	GL_GetWindowSize( &width, &height );
 
-	if( FBitSet( r_scene_scale.flags, FCVAR_CHANGED ))
+	if( FBitSet( r_scene_scale.flags, FCVAR_CHANGED )
+#if XASH_GL4ES
+		|| FBitSet( r_fake_rtx.flags, FCVAR_CHANGED )
+#endif
+		)
 	{
 		ClearBits( r_scene_scale.flags, FCVAR_CHANGED );
+#if XASH_GL4ES
+		ClearBits( r_fake_rtx.flags, FCVAR_CHANGED );
+#endif
 		tr.targets.failed = false;
 
 		if( wanted && !GL_Support( GL_FRAMEBUFFER_OBJECT_EXT ))
@@ -370,14 +539,19 @@ void GL_BindScreenTarget( void )
 		if( tr.targets.msaa.fbo )
 			GL_BlitTarget( &tr.targets.msaa, tr.targets.scene.fbo, 0, 0, tr.targets.scene.width, tr.targets.scene.height, GL_NEAREST );
 
-		if( GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
+#if XASH_GL4ES && !XASH_GL_STATIC
+		if( !r_fake_rtx.value || !GL_DrawFakeRTX( &tr.targets.scene, screen ))
+#endif
 		{
-			GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, filter );
-		}
-		else
-		{
-			pglBindFramebuffer( GL_FRAMEBUFFER, screen->fbo );
-			GL_DrawTargetQuad( &tr.targets.scene, 0, 0, screen->width, screen->height, filter );
+			if( GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
+			{
+				GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, filter );
+			}
+			else
+			{
+				pglBindFramebuffer( GL_FRAMEBUFFER, screen->fbo );
+				GL_DrawTargetQuad( &tr.targets.scene, 0, 0, screen->width, screen->height, filter );
+			}
 		}
 
 		glState.sceneTargetDrawn = false;
