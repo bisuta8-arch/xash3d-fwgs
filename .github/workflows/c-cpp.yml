@@ -8,21 +8,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-18.04
+          - os: ubuntu-22.04
             targetos: linux
             targetarch: amd64
-          - os: ubuntu-18.04
+          - os: ubuntu-22.04
             targetos: linux
             targetarch: i386
 
-          - os: ubuntu-18.04
+          - os: ubuntu-22.04
             targetos: android
             targetarch: 32
-          - os: ubuntu-18.04
+          - os: ubuntu-22.04
             targetos: android
             targetarch: 64
 
-          - os: ubuntu-18.04
+          - os: ubuntu-22.04
             targetos: motomagx
             targetarch: armv6
 
@@ -49,6 +49,13 @@ jobs:
       with:
         repository: FWGS/xash-extras
         path: xash-extras
+
+    - name: Set up Java 8 (Android legacy SDK tools)
+      if: matrix.targetos == 'android'
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '8'
 
     - name: Install dependencies
       run: bash scripts/gha/deps_${{ matrix.targetos }}.sh
