@@ -1143,17 +1143,6 @@ static qboolean GL_WaterShaderInit( void )
 	return true;
 }
 
-void GL_WaterShaderReset( void )
-{
-#if !XASH_GL_STATIC
-	if( r_waterShaderProgram )
-		pglDeleteProgram( r_waterShaderProgram );
-	r_waterShaderProgram = 0;
-	r_waterShaderTexture = 0;
-	r_waterShaderAttempted = false;
-#endif
-}
-
 /*
 =================
 GL_WaterShaderDraw
@@ -1266,6 +1255,24 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 }
 #endif
 
+/*
+=================
+GL_WaterShaderReset
+
+Reset the optional water shader. The static GL4ES build has no shader
+implementation in this file, so keep the exported reset hook as a no-op.
+=================
+*/
+void GL_WaterShaderReset( void )
+{
+#if !XASH_GL_STATIC
+	if( r_waterShaderProgram )
+		pglDeleteProgram( r_waterShaderProgram );
+	r_waterShaderProgram = 0;
+	r_waterShaderTexture = 0;
+	r_waterShaderAttempted = false;
+#endif
+}
 
 static void EmitWaterPolys( msurface_t *warp, qboolean reverse, qboolean ripples, float alpha )
 {
