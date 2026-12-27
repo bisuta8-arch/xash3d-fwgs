@@ -409,7 +409,7 @@ void GL_PresentScreenTarget( void )
 
 	if( GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
 	{
-		GL_BlitTarget( screen, 0, tr.offset_x, tr.offset_y, screen->width, screen->height, GL_NEAREST );
+		GL_BlitTarget( screen, 0, tr.offset_x, tr.offset_y, screen->width, screen->height, GL_COLOR_BUFFER_BIT, GL_NEAREST );
 		pglBindFramebuffer( GL_FRAMEBUFFER, 0 );
 	}
 	else
