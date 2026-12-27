@@ -1221,6 +1221,9 @@ void GL_InitExtensions( void )
 
 void GL_ClearExtensions( void )
 {
+#if XASH_GL4ES
+	GL_FakeRTXShutdown();
+#endif
 	// now all extensions are disabled
 	memset( glConfig.extension, 0, sizeof( glConfig.extension ));
 	glw_state.initialized = false;
