@@ -1890,6 +1890,7 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
 				VectorCopy( g_studio.verts[ptricmds[0]], g_studio.arrayverts[g_studio.numverts] );
 			}
 
+			VectorCopy( g_studio.norms[ptricmds[1]], g_studio.arraynorms[g_studio.numverts] );
 			g_studio.arraycoord[g_studio.numverts][0] = g_studio.chrome[idx][0] * s;
 			g_studio.arraycoord[g_studio.numverts][1] = g_studio.chrome[idx][1] * t;
 
