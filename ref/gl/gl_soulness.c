@@ -71,6 +71,7 @@ static GLint soulTimeUniform = -1;
 static GLint soulResolutionUniform = -1;
 static GLint soulDepthSampler = -1;
 static GLint soulHasDepthUniform = -1;
+static GLint soulBloomUniform = -1;
 static qboolean soulAPIReady;
 static qboolean soulTriedInit;
 
@@ -154,7 +155,14 @@ static qboolean GL_SoulnessInit( void )
 		"uniform vec2 uResolution;\n"
 		"uniform float uTime;\n"
 		"uniform float uHasDepth;\n"
+		"uniform float uBloom;\n"
 		"varying vec2 vTexCoord;\n"
+		"vec3 bloomSample(vec2 uv) {\n"
+		" vec3 c = texture2D(uScene, uv).rgb;\n"
+		" float peak = max(max(c.r, c.g), c.b);\n"
+		" float contribution = clamp((peak - 0.72) / max(peak, 0.0001), 0.0, 1.0);\n"
+		" return c * contribution;\n"
+		"}\n"
 		"void main() {\n"
 		" vec4 src = texture2D(uScene, vTexCoord);\n"
 		" float luma = dot(src.rgb, vec3(0.299, 0.587, 0.114));\n"
@@ -163,6 +171,16 @@ static qboolean GL_SoulnessInit( void )
 		" vec2 p = vTexCoord * 2.0 - 1.0;\n"
 		" float vignette = 1.0 - smoothstep(0.35, 1.55, dot(p, p)) * 0.30;\n"
 		" float ao = 1.0;\n"
+		" vec2 bloomStep = 2.0 / max(uResolution, vec2(1.0));\n"
+		" vec3 bloom = bloomSample(vTexCoord) * 0.20;\n"
+		" bloom += bloomSample(vTexCoord + vec2(bloomStep.x, 0.0)) * 0.10;\n"
+		" bloom += bloomSample(vTexCoord - vec2(bloomStep.x, 0.0)) * 0.10;\n"
+		" bloom += bloomSample(vTexCoord + vec2(0.0, bloomStep.y)) * 0.10;\n"
+		" bloom += bloomSample(vTexCoord - vec2(0.0, bloomStep.y)) * 0.10;\n"
+		" bloom += bloomSample(vTexCoord + bloomStep) * 0.075;\n"
+		" bloom += bloomSample(vTexCoord - bloomStep) * 0.075;\n"
+		" bloom += bloomSample(vTexCoord + vec2(bloomStep.x, -bloomStep.y)) * 0.075;\n"
+		" bloom += bloomSample(vTexCoord + vec2(-bloomStep.x, bloomStep.y)) * 0.075;\n"
 		" if (uHasDepth > 0.5) {\n"
 		"  float depth = texture2D(uDepth, vTexCoord).r;\n"
 		"  vec2 px = 1.0 / max(uResolution, vec2(1.0));\n"
@@ -187,7 +205,7 @@ static qboolean GL_SoulnessInit( void )
 		"  ao = 1.0 - depthFade * aoAmount;\n"
 		" }\n"
 		" float grain = fract(sin(dot(gl_FragCoord.xy + uResolution * (uTime * 0.0001), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;\n"
-		" vec3 color = cold * vignette * ao + vec3(grain * 0.012);\n"
+		" vec3 color = cold * vignette * ao + bloom * clamp(uBloom, 0.0, 1.5) + vec3(grain * 0.012);\n"
 		" gl_FragColor = vec4(color, src.a);\n"
 		"}\n";
 	GLuint vertex, fragment;
@@ -241,6 +259,7 @@ static qboolean GL_SoulnessInit( void )
 	soulResolutionUniform = soulGetUniformLocation( soulProgram, "uResolution" );
 	soulDepthSampler = soulGetUniformLocation( soulProgram, "uDepth" );
 	soulHasDepthUniform = soulGetUniformLocation( soulProgram, "uHasDepth" );
+	soulBloomUniform = soulGetUniformLocation( soulProgram, "uBloom" );
 	return true;
 }
 
@@ -385,6 +404,7 @@ void GL_SoulnessApply( void )
 	soulUniform1i( soulSceneSampler, 0 );
 	soulUniform1i( soulDepthSampler, 1 );
 	soulUniform1f( soulHasDepthUniform, hasDepth );
+	soulUniform1f( soulBloomUniform, bound( 0.0f, r_soulness_bloom.value, 1.5f ));
 	soulUniform1f( soulTimeUniform, gp_cl ? gp_cl->time : 0.0f );
 	soulUniform2f( soulResolutionUniform, (float)viewport[2], (float)viewport[3] );
 
@@ -439,6 +459,7 @@ void GL_SoulnessShutdown( void )
 	soulResolutionUniform = -1;
 	soulDepthSampler = -1;
 	soulHasDepthUniform = -1;
+	soulBloomUniform = -1;
 	soulAPIReady = false;
 	soulTriedInit = false;
 }
