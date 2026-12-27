@@ -42,6 +42,9 @@ CVAR_DEFINE_AUTO( r_soulness, "0", FCVAR_GLCONFIG, "enable Soulness full-scene a
 CVAR_DEFINE_AUTO( r_soulness_bloom, "0", FCVAR_GLCONFIG, "Soulness bright-pass bloom strength (0 disables, 1.0 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_ssr, "0", FCVAR_GLCONFIG, "Soulness screen-space reflection approximation (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_sunshafts, "0", FCVAR_GLCONFIG, "Soulness screen-space sun shafts strength (0 disables, 1 normal)" );
+CVAR_DEFINE_AUTO( r_soulness_shadows, "0", FCVAR_GLCONFIG, "enable Soulness depth-based contact occlusion" );
+CVAR_DEFINE_AUTO( r_soulness_shadow_strength, "0.5", FCVAR_GLCONFIG, "Soulness contact occlusion strength (0 to 1)" );
+CVAR_DEFINE_AUTO( r_soulness_shadow_softness, "1.0", FCVAR_GLCONFIG, "Soulness contact occlusion radius (0 to 2)" );
 CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR material response for compatible studio models" );
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
 CVAR_DEFINE_AUTO( r_soulness_water_sun, "0", FCVAR_GLCONFIG, "enable animated sun reflections on BSP water surfaces" );
