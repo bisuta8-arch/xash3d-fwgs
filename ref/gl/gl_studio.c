@@ -282,7 +282,7 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRUniform1i(studioPBRRoughnessSampler,2);studioPBRUniform1i(studioPBRMetalnessSampler,3);
 	studioPBRUniform1i(studioPBRAOSampler,4);studioPBRUniform1i(studioPBRORMSampler,5);
 	studioPBRUniform1i(studioPBRSpecularSampler,6);studioPBRUniform1i(studioPBRGlossinessSampler,7);
-	studioPBRUniform1i(studioPBREmissiveSampler,8);studioPBRUseProgram(oldProgram);
+	studioPBRUniform1i(studioPBREmissiveSampler,7);studioPBRUseProgram(oldProgram);
 	return true;
 }
 static qboolean R_StudioPBRBegin( int basetex )
@@ -323,7 +323,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasORM,orm?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasSpecular,spec?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasGlossiness,gloss?1.0f:0.0f);
-	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:8);
+	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
 	GL_SelectTexture(0);
 	return true;
@@ -331,7 +331,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 static void R_StudioPBREnd( void )
 {
 	studioPBRUseProgram(studioPBROldProgram);
-	GL_SelectTexture(7);GL_CleanUpTextureUnits(1);
+	GL_SelectTexture(GL_MaxTextureUnits()>8?8:7);GL_CleanUpTextureUnits(1);
 }
 void R_StudioPBRShutdown( void )
 {
