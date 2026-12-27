@@ -1216,6 +1216,8 @@ void GL_InitExtensions( void )
 
 void GL_ClearExtensions( void )
 {
+	GL_WaterShaderReset();
+
 	// now all extensions are disabled
 	memset( glConfig.extension, 0, sizeof( glConfig.extension ));
 	glw_state.initialized = false;
