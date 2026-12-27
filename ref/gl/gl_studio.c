@@ -21,6 +21,178 @@ GNU General Public License for more details.
 #include "studio.h"
 #include "pm_local.h"
 
+
+#ifndef GL_CURRENT_PROGRAM
+#define GL_CURRENT_PROGRAM 0x8B8D
+#endif
+typedef GLuint (APIENTRY *studio_pbr_create_shader_t)( GLenum );
+typedef void (APIENTRY *studio_pbr_shader_source_t)( GLuint, GLsizei, const GLcharARB **, const GLint * );
+typedef void (APIENTRY *studio_pbr_compile_shader_t)( GLuint );
+typedef void (APIENTRY *studio_pbr_get_shader_iv_t)( GLuint, GLenum, GLint * );
+typedef void (APIENTRY *studio_pbr_delete_shader_t)( GLuint );
+typedef GLuint (APIENTRY *studio_pbr_create_program_t)( void );
+typedef void (APIENTRY *studio_pbr_attach_shader_t)( GLuint, GLuint );
+typedef void (APIENTRY *studio_pbr_link_program_t)( GLuint );
+typedef void (APIENTRY *studio_pbr_get_program_iv_t)( GLuint, GLenum, GLint * );
+typedef void (APIENTRY *studio_pbr_delete_program_t)( GLuint );
+typedef void (APIENTRY *studio_pbr_use_program_t)( GLuint );
+typedef GLint (APIENTRY *studio_pbr_get_uniform_t)( GLuint, const GLcharARB * );
+typedef void (APIENTRY *studio_pbr_uniform_1i_t)( GLint, GLint );
+typedef void (APIENTRY *studio_pbr_uniform_1f_t)( GLint, GLfloat );
+static studio_pbr_create_shader_t studioPBRCreateShader;
+static studio_pbr_shader_source_t studioPBRShaderSource;
+static studio_pbr_compile_shader_t studioPBRCompileShader;
+static studio_pbr_get_shader_iv_t studioPBRGetShaderiv;
+static studio_pbr_delete_shader_t studioPBRDeleteShader;
+static studio_pbr_create_program_t studioPBRCreateProgram;
+static studio_pbr_attach_shader_t studioPBRAttachShader;
+static studio_pbr_link_program_t studioPBRLinkProgram;
+static studio_pbr_get_program_iv_t studioPBRGetProgramiv;
+static studio_pbr_delete_program_t studioPBRDeleteProgram;
+static studio_pbr_use_program_t studioPBRUseProgram;
+static studio_pbr_get_uniform_t studioPBRGetUniformLocation;
+static studio_pbr_uniform_1i_t studioPBRUniform1i;
+static studio_pbr_uniform_1f_t studioPBRUniform1f;
+static GLuint studioPBRProgram;
+static GLint studioPBRAlbedoSampler=-1, studioPBRNormalSampler=-1;
+static GLint studioPBRRoughnessSampler=-1, studioPBRMetalnessSampler=-1, studioPBRAOSampler=-1;
+static GLint studioPBRHasNormal=-1, studioPBRHasRoughness=-1, studioPBRHasMetalness=-1, studioPBRHasAO=-1;
+static qboolean studioPBRAPIReady, studioPBRTriedInit;
+static GLint studioPBROldProgram;
+
+static qboolean R_StudioPBRLoadAPI( void )
+{
+	if( studioPBRAPIReady ) return true;
+	studioPBRCreateShader=(studio_pbr_create_shader_t)GL_GetProcAddress("glCreateShader");
+	studioPBRShaderSource=(studio_pbr_shader_source_t)GL_GetProcAddress("glShaderSource");
+	studioPBRCompileShader=(studio_pbr_compile_shader_t)GL_GetProcAddress("glCompileShader");
+	studioPBRGetShaderiv=(studio_pbr_get_shader_iv_t)GL_GetProcAddress("glGetShaderiv");
+	studioPBRDeleteShader=(studio_pbr_delete_shader_t)GL_GetProcAddress("glDeleteShader");
+	studioPBRCreateProgram=(studio_pbr_create_program_t)GL_GetProcAddress("glCreateProgram");
+	studioPBRAttachShader=(studio_pbr_attach_shader_t)GL_GetProcAddress("glAttachShader");
+	studioPBRLinkProgram=(studio_pbr_link_program_t)GL_GetProcAddress("glLinkProgram");
+	studioPBRGetProgramiv=(studio_pbr_get_program_iv_t)GL_GetProcAddress("glGetProgramiv");
+	studioPBRDeleteProgram=(studio_pbr_delete_program_t)GL_GetProcAddress("glDeleteProgram");
+	studioPBRUseProgram=(studio_pbr_use_program_t)GL_GetProcAddress("glUseProgram");
+	studioPBRGetUniformLocation=(studio_pbr_get_uniform_t)GL_GetProcAddress("glGetUniformLocation");
+	studioPBRUniform1i=(studio_pbr_uniform_1i_t)GL_GetProcAddress("glUniform1i");
+	studioPBRUniform1f=(studio_pbr_uniform_1f_t)GL_GetProcAddress("glUniform1f");
+	if(!studioPBRCreateShader||!studioPBRShaderSource||!studioPBRCompileShader||!studioPBRGetShaderiv||
+		!studioPBRDeleteShader||!studioPBRCreateProgram||!studioPBRAttachShader||!studioPBRLinkProgram||
+		!studioPBRGetProgramiv||!studioPBRDeleteProgram||!studioPBRUseProgram||
+		!studioPBRGetUniformLocation||!studioPBRUniform1i||!studioPBRUniform1f) return false;
+	studioPBRAPIReady=true;
+	return true;
+}
+static GLuint R_StudioPBRCompile( GLenum type, const GLcharARB *source )
+{
+	GLuint shader=studioPBRCreateShader(type); GLint compiled=GL_FALSE;
+	if(!shader) return 0;
+	studioPBRShaderSource(shader,1,&source,NULL); studioPBRCompileShader(shader);
+	studioPBRGetShaderiv(shader,GL_OBJECT_COMPILE_STATUS_ARB,&compiled);
+	if(!compiled){studioPBRDeleteShader(shader);return 0;}
+	return shader;
+}
+static qboolean R_StudioPBRInit( void )
+{
+	static const GLcharARB vertexSource[]=
+		"varying vec2 vTexCoord;\\n"
+		"varying vec3 vViewPosition;\\n"
+		"varying vec3 vViewNormal;\\n"
+		"varying vec4 vLighting;\\n"
+		"void main(){vec4 p=gl_ModelViewMatrix*gl_Vertex;gl_Position=gl_ProjectionMatrix*p;"
+		"vTexCoord=gl_MultiTexCoord0.xy;vViewPosition=p.xyz;"
+		"vViewNormal=normalize(gl_NormalMatrix*gl_Normal);vLighting=gl_Color;}\\n";
+	static const GLcharARB fragmentSource[]=
+		"uniform sampler2D uAlbedo;uniform sampler2D uNormal;uniform sampler2D uRoughness;"
+		"uniform sampler2D uMetalness;uniform sampler2D uAO;"
+		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;"
+		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;"
+		"void main(){vec4 a=texture2D(uAlbedo,vTexCoord);vec3 N=normalize(vViewNormal);"
+		"if(uHasNormal>0.5){vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);"
+		"vec2 du1=dFdx(vTexCoord),du2=dFdy(vTexCoord);"
+		"vec3 T=normalize(dp1*du2.y-dp2*du1.y);T=normalize(T-N*dot(N,T));"
+		"float h=(du1.x*du2.y-du1.y*du2.x)<0.0?-1.0:1.0;vec3 B=normalize(cross(N,T))*h;"
+		"vec3 m=texture2D(uNormal,vTexCoord).xyz*2.0-1.0;N=normalize(mat3(T,B,N)*m);}"
+		"float r=mix(0.68,texture2D(uRoughness,vTexCoord).r,uHasRoughness);"
+		"float metal=texture2D(uMetalness,vTexCoord).r*uHasMetalness;"
+		"float ao=mix(1.0,texture2D(uAO,vTexCoord).r,uHasAO);"
+		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);vec3 V=normalize(-vViewPosition);"
+		"float f=pow(1.0-max(dot(N,V),0.0),5.0);vec3 F0=mix(vec3(0.04),a.rgb,metal);"
+		"vec3 sheen=F0*f*(0.10+(1.0-r)*0.55);"
+		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+sheen,a.a*vLighting.a);}";
+	GLuint vs,fs; GLint linked=GL_FALSE;
+	if(studioPBRTriedInit) return studioPBRProgram!=0;
+	studioPBRTriedInit=true;
+	if(!GL_Support(GL_SHADER_GLSL100_EXT)||GL_MaxTextureUnits()<5||!R_StudioPBRLoadAPI()) return false;
+	vs=R_StudioPBRCompile(GL_VERTEX_SHADER_ARB,vertexSource); if(!vs) return false;
+	fs=R_StudioPBRCompile(GL_FRAGMENT_SHADER_ARB,fragmentSource);
+	if(!fs){studioPBRDeleteShader(vs);return false;}
+	studioPBRProgram=studioPBRCreateProgram();
+	if(!studioPBRProgram){studioPBRDeleteShader(vs);studioPBRDeleteShader(fs);return false;}
+	studioPBRAttachShader(studioPBRProgram,vs);studioPBRAttachShader(studioPBRProgram,fs);
+	studioPBRLinkProgram(studioPBRProgram);studioPBRGetProgramiv(studioPBRProgram,GL_OBJECT_LINK_STATUS_ARB,&linked);
+	studioPBRDeleteShader(vs);studioPBRDeleteShader(fs);
+	if(!linked){studioPBRDeleteProgram(studioPBRProgram);studioPBRProgram=0;return false;}
+	studioPBRAlbedoSampler=studioPBRGetUniformLocation(studioPBRProgram,"uAlbedo");
+	studioPBRNormalSampler=studioPBRGetUniformLocation(studioPBRProgram,"uNormal");
+	studioPBRRoughnessSampler=studioPBRGetUniformLocation(studioPBRProgram,"uRoughness");
+	studioPBRMetalnessSampler=studioPBRGetUniformLocation(studioPBRProgram,"uMetalness");
+	studioPBRAOSampler=studioPBRGetUniformLocation(studioPBRProgram,"uAO");
+	studioPBRHasNormal=studioPBRGetUniformLocation(studioPBRProgram,"uHasNormal");
+	studioPBRHasRoughness=studioPBRGetUniformLocation(studioPBRProgram,"uHasRoughness");
+	studioPBRHasMetalness=studioPBRGetUniformLocation(studioPBRProgram,"uHasMetalness");
+	studioPBRHasAO=studioPBRGetUniformLocation(studioPBRProgram,"uHasAO");
+	studioPBRUseProgram(studioPBRProgram);
+	studioPBRUniform1i(studioPBRAlbedoSampler,0);studioPBRUniform1i(studioPBRNormalSampler,1);
+	studioPBRUniform1i(studioPBRRoughnessSampler,2);studioPBRUniform1i(studioPBRMetalnessSampler,3);
+	studioPBRUniform1i(studioPBRAOSampler,4);studioPBRUseProgram(0);
+	return true;
+}
+static qboolean R_StudioPBRBegin( int basetex )
+{
+	int n,r,m,ao;
+	if(!r_soulness_pbr.value||basetex<=0||!R_StudioPBRInit()) return false;
+	n=R_StudioGetPBRTexture(basetex,STUDIO_PBR_NORMAL);
+	r=R_StudioGetPBRTexture(basetex,STUDIO_PBR_ROUGHNESS);
+	m=R_StudioGetPBRTexture(basetex,STUDIO_PBR_METALNESS);
+	ao=R_StudioGetPBRTexture(basetex,STUDIO_PBR_AO);
+	if(!n&&!r&&!m&&!ao) return false;
+	GL_Bind(1,n?n:tr.whiteTexture);GL_Bind(2,r?r:tr.whiteTexture);
+	GL_Bind(3,m?m:tr.whiteTexture);GL_Bind(4,ao?ao:tr.whiteTexture);
+	pglGetIntegerv(GL_CURRENT_PROGRAM,&studioPBROldProgram);
+	studioPBRUseProgram(studioPBRProgram);
+	studioPBRUniform1f(studioPBRHasNormal,n?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRHasRoughness,r?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRHasMetalness,m?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRHasAO,ao?1.0f:0.0f);
+	GL_SelectTexture(0);
+	return true;
+}
+static void R_StudioPBREnd( void )
+{
+	studioPBRUseProgram(studioPBROldProgram);
+	GL_SelectTexture(4);GL_CleanUpTextureUnits(1);
+}
+void R_StudioPBRShutdown( void )
+{
+	if(studioPBRProgram&&studioPBRDeleteProgram) studioPBRDeleteProgram(studioPBRProgram);
+	studioPBRProgram=0;studioPBRAlbedoSampler=studioPBRNormalSampler=-1;
+	studioPBRRoughnessSampler=studioPBRMetalnessSampler=studioPBRAOSampler=-1;
+	studioPBRHasNormal=studioPBRHasRoughness=studioPBRHasMetalness=studioPBRHasAO=-1;
+	studioPBRAPIReady=false;studioPBRTriedInit=false;
+}
+static int R_StudioPBRBaseTexture( int index )
+{
+	mstudiotexture_t *textures=NULL;int count=m_pStudioHeader?m_pStudioHeader->numtextures:0;
+	if(!m_pStudioHeader)return 0;
+	if(m_fDoRemap){const remap_info_t *info=gEngfuncs.CL_GetRemapInfoForEntity(RI.currententity);
+		if(info&&info->ptexture){textures=info->ptexture;count=info->numtextures;}}
+	if(!textures)textures=(mstudiotexture_t *)((byte *)m_pStudioHeader+m_pStudioHeader->textureindex);
+	if(index<0||index>=count)return 0;
+	return textures[index].index;
+}
+
 #define EVENT_CLIENT	5000	// less than this value it's a server-side studio events
 #define MAX_LOCALLIGHTS	4
 
@@ -2137,7 +2309,14 @@ static void R_StudioDrawPoints( void )
 
 		R_StudioSetupSkin( m_pStudioHeader, pskinref[pmesh->skinref] );
 
+		qboolean pbrActive = false;
+		if( !r_lightmap->value && R_ModelOpaque( RI.currententity->curstate.rendermode )
+			&& RI.currententity->curstate.renderfx != kRenderFxGlowShell
+			&& !FBitSet( g_nFaceFlags, STUDIO_NF_CHROME|STUDIO_NF_MASKED|STUDIO_NF_ADDITIVE ))
+			pbrActive = R_StudioPBRBegin( R_StudioPBRBaseTexture( pskinref[pmesh->skinref] ));
+
 		R_StudioSubmitMesh( ptricmds, pstudionorms, s, t, shellscale, 0 );
+		if( pbrActive ) R_StudioPBREnd();
 
 		if( FBitSet( g_nFaceFlags, STUDIO_NF_MASKED ))
 		{
