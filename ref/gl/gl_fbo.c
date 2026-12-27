@@ -110,13 +110,13 @@ static qboolean GL_FakeRTXInit( void )
 	pglBindAttribLocationARB( fake_rtx_program, 0, "aPosition" );
 	pglBindAttribLocationARB( fake_rtx_program, 1, "aTexCoord" );
 	pglLinkProgramARB( fake_rtx_program );
-	pglGetObjectParameterivARB( fake_rtx_program, GL_OBJECT_LINK_STATUS_ARB, &linked );
+	pglGetProgramiv( fake_rtx_program, GL_LINK_STATUS, &linked );
 	pglDeleteObjectARB( vertex );
 	pglDeleteObjectARB( fragment );
 
 	if( !linked )
 	{
-		pglDeleteObjectARB( fake_rtx_program );
+		pglDeleteProgram( fake_rtx_program );
 		fake_rtx_program = 0;
 		return false;
 	}
