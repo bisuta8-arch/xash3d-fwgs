@@ -801,6 +801,9 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 	if( surf->dlightframe == tr.framecount && dynamic )
 		R_AddDynamicLights( surf, sample_size, smax, tmax );
 
+	float ambientHemi = bound( 0.0f, surf->plane->normal[2] * 0.5f + 0.5f, 1.0f );
+	float ambientFill = r_soulness_ambient.value ? bound( 0.0f, r_soulness_ambient_strength.value, 1.0f ) * ( r_soulness_ambient_ground.value + ( r_soulness_ambient_sky.value - r_soulness_ambient_ground.value ) * ambientHemi ) : 0.0f;
+
 	for( int t = 0; t < tmax; t++ )
 	{
 		for( int s = 0; s < smax; s++ )
@@ -819,6 +822,10 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 					float ft = t * litwater_scale;
 					t = Q_max( Q_rint( ft ), litwater_minlight );
 				}
+
+				// Add subtle hemisphere ambient without replacing baked lightmaps.
+				if( ambientFill > 0.0f )
+					t += Q_rint( ambientFill * 192.0f );
 
 				if( t > 1023 )
 					t = 1023;
