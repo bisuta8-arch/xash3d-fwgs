@@ -96,13 +96,13 @@ static GLuint R_StudioPBRCompile( GLenum type, const GLcharARB *source )
 static qboolean R_StudioPBRInit( void )
 {
 	static const GLcharARB vertexSource[]=
-		"varying vec2 vTexCoord;\\n"
-		"varying vec3 vViewPosition;\\n"
-		"varying vec3 vViewNormal;\\n"
-		"varying vec4 vLighting;\\n"
+		"varying vec2 vTexCoord;\n"
+		"varying vec3 vViewPosition;\n"
+		"varying vec3 vViewNormal;\n"
+		"varying vec4 vLighting;\n"
 		"void main(){vec4 p=gl_ModelViewMatrix*gl_Vertex;gl_Position=gl_ProjectionMatrix*p;"
 		"vTexCoord=gl_MultiTexCoord0.xy;vViewPosition=p.xyz;"
-		"vViewNormal=normalize(gl_NormalMatrix*gl_Normal);vLighting=gl_Color;}\\n";
+		"vViewNormal=normalize(gl_NormalMatrix*gl_Normal);vLighting=gl_Color;}\n";
 	static const GLcharARB fragmentSource[]=
 		"uniform sampler2D uAlbedo;uniform sampler2D uNormal;uniform sampler2D uRoughness;"
 		"uniform sampler2D uMetalness;uniform sampler2D uAO;"
