@@ -296,7 +296,7 @@ void GL_SoulnessApply( void )
 
 	soulActiveTexture( GL_TEXTURE1_ARB );
 	pglGetIntegerv( GL_TEXTURE_BINDING_2D, &oldDepthTextureBinding );
-	if( glError == GL_NO_ERROR && GL_Support( GL_DEPTH_TEXTURE ))
+	if( glError == GL_NO_ERROR && GL_Support( GL_DEPTH_TEXTURE ) && glConfig.max_teximage_units > 1 && (!GL_RenderTargetsActive() || GL_Support( GL_FRAMEBUFFER_BLIT_EXT )))
 	{
 		if( !soulDepthTexture )
 			pglGenTextures( 1, &soulDepthTexture );
