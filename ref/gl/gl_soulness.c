@@ -59,6 +59,10 @@ static soul_bind_buffer_t        soulBindBuffer;
 
 static GLuint soulProgram;
 static GLuint soulTexture;
+static int soulTextureWidth;
+static int soulTextureHeight;
+static qboolean soulCopyErrorReported;
+static qboolean soulDrawErrorReported;
 static GLint soulSceneSampler = -1;
 static GLint soulTimeUniform = -1;
 static GLint soulResolutionUniform = -1;
@@ -217,6 +221,7 @@ void GL_SoulnessApply( void )
 	};
 	GLint viewport[4], oldProgram, oldActiveTexture, oldTexture, oldArrayBuffer;
 	GLint oldDepthMask;
+	GLenum glError;
 	GLboolean depthTest, blend, cull, scissor;
 
 	if( !r_soulness.value || !GL_SoulnessInit() )
@@ -245,7 +250,41 @@ void GL_SoulnessApply( void )
 	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
 	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
 	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
-	pglCopyTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, viewport[0], viewport[1], viewport[2], viewport[3], 0 );
+
+	/* GLES2 guarantees CopyTexSubImage2D; avoid redefining the texture from the FBO. */
+	while( pglGetError() != GL_NO_ERROR ) {}
+	if( soulTextureWidth != viewport[2] || soulTextureHeight != viewport[3] )
+	{
+		pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, viewport[2], viewport[3], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+		glError = pglGetError();
+		if( glError == GL_NO_ERROR )
+		{
+			soulTextureWidth = viewport[2];
+			soulTextureHeight = viewport[3];
+		}
+	}
+	else
+	{
+		glError = GL_NO_ERROR;
+	}
+
+	if( glError == GL_NO_ERROR )
+	{
+		pglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], viewport[2], viewport[3] );
+		glError = pglGetError();
+	}
+
+	if( glError != GL_NO_ERROR )
+	{
+		if( !soulCopyErrorReported )
+		{
+			gEngfuncs.Con_Printf( S_ERROR "Soulness: framebuffer copy failed (OpenGL error 0x%04X); effect skipped.\\n", glError );
+			soulCopyErrorReported = true;
+		}
+		pglBindTexture( GL_TEXTURE_2D, oldTexture );
+		soulActiveTexture( oldActiveTexture );
+		return;
+	}
 
 	soulBindBuffer( GL_ARRAY_BUFFER_ARB, 0 );
 	pglDisable( GL_DEPTH_TEST );
@@ -264,6 +303,12 @@ void GL_SoulnessApply( void )
 	soulVertexAttribPointer( 0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( GLfloat ), quad );
 	soulVertexAttribPointer( 1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( GLfloat ), quad + 2 );
 	soulDrawArrays( GL_TRIANGLE_STRIP, 0, 4 );
+	glError = pglGetError();
+	if( glError != GL_NO_ERROR && !soulDrawErrorReported )
+	{
+		gEngfuncs.Con_Printf( S_ERROR "Soulness: fullscreen pass failed (OpenGL error 0x%04X).\\n", glError );
+		soulDrawErrorReported = true;
+	}
 	soulDisableVertexAttribArray( 0 );
 	soulDisableVertexAttribArray( 1 );
 
@@ -288,6 +333,10 @@ void GL_SoulnessShutdown( void )
 
 	soulProgram = 0;
 	soulTexture = 0;
+	soulTextureWidth = 0;
+	soulTextureHeight = 0;
+	soulCopyErrorReported = false;
+	soulDrawErrorReported = false;
 	soulSceneSampler = -1;
 	soulTimeUniform = -1;
 	soulResolutionUniform = -1;
