@@ -124,7 +124,13 @@ static qboolean GL_FakeRTXInit( void )
 	fake_rtx_scene_loc = pglGetUniformLocationARB( fake_rtx_program, "uScene" );
 	fake_rtx_texel_loc = pglGetUniformLocationARB( fake_rtx_program, "uTexel" );
 	fake_rtx_strength_loc = pglGetUniformLocationARB( fake_rtx_program, "uStrength" );
-	return fake_rtx_scene_loc >= 0 && fake_rtx_texel_loc >= 0 && fake_rtx_strength_loc >= 0;
+	if( fake_rtx_scene_loc < 0 || fake_rtx_texel_loc < 0 || fake_rtx_strength_loc < 0 )
+	{
+		pglDeleteObjectARB( fake_rtx_program );
+		fake_rtx_program = 0;
+		return false;
+	}
+	return true;
 }
 
 static qboolean GL_DrawFakeRTX( const gl_rendertarget_t *src, const gl_rendertarget_t *dst )
@@ -135,6 +141,8 @@ static qboolean GL_DrawFakeRTX( const gl_rendertarget_t *src, const gl_rendertar
 		-1.0f,  1.0f, 0.0f, 1.0f,
 		 1.0f,  1.0f, 1.0f, 1.0f
 	};
+	GLint old_array_buffer = 0;
+	qboolean has_vbo = GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT );
 
 	if( !src->texnum || !GL_FakeRTXInit() )
 		return false;
@@ -149,6 +157,11 @@ static qboolean GL_DrawFakeRTX( const gl_rendertarget_t *src, const gl_rendertar
 	pglDisable( GL_FOG );
 
 	GL_Bind( XASH_TEXTURE0, src->texnum );
+	if( has_vbo )
+	{
+		pglGetIntegerv( GL_ARRAY_BUFFER_BINDING, &old_array_buffer );
+		pglBindBufferARB( GL_ARRAY_BUFFER, 0 );
+	}
 	pglUseProgramObjectARB( fake_rtx_program );
 	pglUniform1iARB( fake_rtx_scene_loc, 0 );
 	pglUniform2fARB( fake_rtx_texel_loc, 1.0f / src->width, 1.0f / src->height );
@@ -162,6 +175,8 @@ static qboolean GL_DrawFakeRTX( const gl_rendertarget_t *src, const gl_rendertar
 	pglDisableVertexAttribArrayARB( 0 );
 	pglDisableVertexAttribArrayARB( 1 );
 	pglUseProgramObjectARB( 0 );
+	if( has_vbo )
+		pglBindBufferARB( GL_ARRAY_BUFFER, old_array_buffer );
 
 	return true;
 }
