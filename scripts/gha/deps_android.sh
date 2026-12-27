@@ -26,10 +26,10 @@ echo "Download all needed tools and NDK"
 yes | sdk/tools/bin/sdkmanager --licenses >/dev/null 2>&1 || true
 sdk/tools/bin/sdkmanager --install "build-tools;29.0.1" "platform-tools" "platforms;android-29"
 
-# NDK r21e provides the unified LLVM toolchain and libc++ for supported ABIs.
-wget -q "https://dl.google.com/android/repository/android-ndk-r21e-linux-x86_64.zip" -O ndk.zip
+# NDK r20b provides the unified LLVM toolchain and libc++ for supported ABIs.
+wget -q "https://dl.google.com/android/repository/android-ndk-r20b-linux-x86_64.zip" -O ndk.zip
 unzip -q ndk.zip
-mv android-ndk-r21e sdk/ndk-bundle
+mv android-ndk-r20b sdk/ndk-bundle
 
 echo "Download Xash3D FWGS Android source"
 git clone --depth 1 https://github.com/FWGS/xash3d-android-project -b waf android
