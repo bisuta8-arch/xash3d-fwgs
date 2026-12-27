@@ -3385,19 +3385,6 @@ R_StudioLoadTexture
 load model texture with unique name
 ====================
 */
-enum
-{
-	STUDIO_PBR_AO,
-	STUDIO_PBR_NORMAL,
-	STUDIO_PBR_ROUGHNESS,
-	STUDIO_PBR_SPECULAR,
-	STUDIO_PBR_GLOSSINESS,
-	STUDIO_PBR_METALNESS,
-	STUDIO_PBR_EMISSIVE,
-	STUDIO_PBR_ORM,
-	STUDIO_PBR_MAP_COUNT
-};
-
 static int studio_pbr_maps[MAX_TEXTURES][STUDIO_PBR_MAP_COUNT];
 static const char *studio_pbr_suffixes[STUDIO_PBR_MAP_COUNT] =
 {
