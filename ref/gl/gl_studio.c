@@ -22,6 +22,124 @@ GNU General Public License for more details.
 #include "pm_local.h"
 
 
+#define EVENT_CLIENT	5000	// less than this value it's a server-side studio events
+#define MAX_LOCALLIGHTS	4
+
+typedef struct
+{
+	char		name[MAX_OSPATH];
+	char		modelname[MAX_OSPATH];
+	model_t		*model;
+} player_model_t;
+
+// never gonna change, just shut up const warning
+CVAR_DEFINE_AUTO( r_shadows, "0", 0, "draw ugly shadows" );
+
+static const vec3_t hullcolor[8] =
+{
+{ 1.0f, 1.0f, 1.0f },
+{ 1.0f, 0.5f, 0.5f },
+{ 0.5f, 1.0f, 0.5f },
+{ 1.0f, 1.0f, 0.5f },
+{ 0.5f, 0.5f, 1.0f },
+{ 1.0f, 0.5f, 1.0f },
+{ 0.5f, 1.0f, 1.0f },
+{ 1.0f, 1.0f, 1.0f },
+};
+
+typedef struct sortedmesh_s
+{
+	mstudiomesh_t	*mesh;
+	int		flags;			// face flags
+} sortedmesh_t;
+
+typedef struct
+{
+	double		time;
+	double		frametime;
+	int		framecount;		// studio framecount
+	qboolean		interpolate;
+	int		rendermode;
+	float		blend;			// blend value
+
+	// bones
+	matrix3x4		rotationmatrix;
+	matrix3x4		bonestransform[MAXSTUDIOBONES];
+	matrix3x4		lighttransform[MAXSTUDIOBONES];
+
+	// boneweighting stuff
+	matrix3x4		worldtransform[MAXSTUDIOBONES];
+
+	// cached bones
+	matrix3x4		cached_bonestransform[MAXSTUDIOBONES];
+	matrix3x4		cached_lighttransform[MAXSTUDIOBONES];
+	char		cached_bonenames[MAXSTUDIOBONES][32];
+	int		cached_numbones;		// number of bones in cache
+
+	sortedmesh_t	meshes[MAXSTUDIOMESHES];	// sorted meshes
+	vec3_t		verts[MAXSTUDIOVERTS];
+	vec3_t		norms[MAXSTUDIOVERTS];
+
+	// lighting state
+	float		ambientlight;
+	float		shadelight;
+	vec3_t		lightvec;			// averaging light direction
+	vec3_t		lightspot;		// shadow spot
+	vec3_t		lightcolor;		// averaging lightcolor
+	vec3_t		blightvec[MAXSTUDIOBONES];	// bone light vecs
+	vec3_t		lightvalues[MAXSTUDIOVERTS];	// precomputed lightvalues per each shared vertex of submodel
+
+	// chrome stuff
+	vec3_t		chrome_origin;
+	vec2_t		chrome[MAXSTUDIOVERTS];	// texture coords for surface normals
+	vec3_t		chromeright[MAXSTUDIOBONES];	// chrome vector "right" in bone reference frames
+	vec3_t		chromeup[MAXSTUDIOBONES];	// chrome vector "up" in bone reference frames
+	int		chromeage[MAXSTUDIOBONES];	// last time chrome vectors were updated
+
+	// glowshell stuff
+	int		normaltable[MAXSTUDIOVERTS];	// glowshell uses this
+
+	// elights cache
+	int		numlocallights;
+	int		lightage[MAXSTUDIOBONES];
+	dlight_t		*locallight[MAX_LOCALLIGHTS];
+	int		locallightcolor[MAX_LOCALLIGHTS][3];
+	vec4_t		lightpos[MAXSTUDIOVERTS][MAX_LOCALLIGHTS];
+	vec3_t		lightbonepos[MAXSTUDIOBONES][MAX_LOCALLIGHTS];
+	float		locallightR2[MAX_LOCALLIGHTS];
+
+	// playermodels
+	player_model_t  player_models[MAX_CLIENTS];
+
+	// drawelements renderer
+	vec3_t			arrayverts[MAXSTUDIOVERTS];
+	vec3_t		arraynorms[MAXSTUDIOVERTS];
+	vec2_t			arraycoord[MAXSTUDIOVERTS];
+	unsigned short	arrayelems[MAXSTUDIOVERTS*6];
+	GLubyte			arraycolor[MAXSTUDIOVERTS][4];
+	uint			numverts;
+	uint			numelems;
+} studio_draw_state_t;
+
+// studio-related cvars
+CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw order for additive meshes" );
+CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
+CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
+static cvar_t			*cl_righthand = NULL;
+
+static r_studio_interface_t	*pStudioDraw;
+static studio_draw_state_t	g_studio;		// global studio state
+
+// global variables
+static qboolean m_fDoRemap;
+static mstudiomodel_t *m_pSubModel;
+static mstudiobodyparts_t *m_pBodyPart;
+static player_info_t *m_pPlayerInfo;
+static studiohdr_t *m_pStudioHeader;
+static float m_flGaitMovement;
+static int g_nTopColor, g_nBottomColor;	// remap colors
+static int g_nFaceFlags, g_nForceFaceFlags;
+
 #ifndef GL_CURRENT_PROGRAM
 #define GL_CURRENT_PROGRAM 0x8B8D
 #endif
@@ -193,123 +311,6 @@ static int R_StudioPBRBaseTexture( int index )
 	return textures[index].index;
 }
 
-#define EVENT_CLIENT	5000	// less than this value it's a server-side studio events
-#define MAX_LOCALLIGHTS	4
-
-typedef struct
-{
-	char		name[MAX_OSPATH];
-	char		modelname[MAX_OSPATH];
-	model_t		*model;
-} player_model_t;
-
-// never gonna change, just shut up const warning
-CVAR_DEFINE_AUTO( r_shadows, "0", 0, "draw ugly shadows" );
-
-static const vec3_t hullcolor[8] =
-{
-{ 1.0f, 1.0f, 1.0f },
-{ 1.0f, 0.5f, 0.5f },
-{ 0.5f, 1.0f, 0.5f },
-{ 1.0f, 1.0f, 0.5f },
-{ 0.5f, 0.5f, 1.0f },
-{ 1.0f, 0.5f, 1.0f },
-{ 0.5f, 1.0f, 1.0f },
-{ 1.0f, 1.0f, 1.0f },
-};
-
-typedef struct sortedmesh_s
-{
-	mstudiomesh_t	*mesh;
-	int		flags;			// face flags
-} sortedmesh_t;
-
-typedef struct
-{
-	double		time;
-	double		frametime;
-	int		framecount;		// studio framecount
-	qboolean		interpolate;
-	int		rendermode;
-	float		blend;			// blend value
-
-	// bones
-	matrix3x4		rotationmatrix;
-	matrix3x4		bonestransform[MAXSTUDIOBONES];
-	matrix3x4		lighttransform[MAXSTUDIOBONES];
-
-	// boneweighting stuff
-	matrix3x4		worldtransform[MAXSTUDIOBONES];
-
-	// cached bones
-	matrix3x4		cached_bonestransform[MAXSTUDIOBONES];
-	matrix3x4		cached_lighttransform[MAXSTUDIOBONES];
-	char		cached_bonenames[MAXSTUDIOBONES][32];
-	int		cached_numbones;		// number of bones in cache
-
-	sortedmesh_t	meshes[MAXSTUDIOMESHES];	// sorted meshes
-	vec3_t		verts[MAXSTUDIOVERTS];
-	vec3_t		norms[MAXSTUDIOVERTS];
-
-	// lighting state
-	float		ambientlight;
-	float		shadelight;
-	vec3_t		lightvec;			// averaging light direction
-	vec3_t		lightspot;		// shadow spot
-	vec3_t		lightcolor;		// averaging lightcolor
-	vec3_t		blightvec[MAXSTUDIOBONES];	// bone light vecs
-	vec3_t		lightvalues[MAXSTUDIOVERTS];	// precomputed lightvalues per each shared vertex of submodel
-
-	// chrome stuff
-	vec3_t		chrome_origin;
-	vec2_t		chrome[MAXSTUDIOVERTS];	// texture coords for surface normals
-	vec3_t		chromeright[MAXSTUDIOBONES];	// chrome vector "right" in bone reference frames
-	vec3_t		chromeup[MAXSTUDIOBONES];	// chrome vector "up" in bone reference frames
-	int		chromeage[MAXSTUDIOBONES];	// last time chrome vectors were updated
-
-	// glowshell stuff
-	int		normaltable[MAXSTUDIOVERTS];	// glowshell uses this
-
-	// elights cache
-	int		numlocallights;
-	int		lightage[MAXSTUDIOBONES];
-	dlight_t		*locallight[MAX_LOCALLIGHTS];
-	int		locallightcolor[MAX_LOCALLIGHTS][3];
-	vec4_t		lightpos[MAXSTUDIOVERTS][MAX_LOCALLIGHTS];
-	vec3_t		lightbonepos[MAXSTUDIOBONES][MAX_LOCALLIGHTS];
-	float		locallightR2[MAX_LOCALLIGHTS];
-
-	// playermodels
-	player_model_t  player_models[MAX_CLIENTS];
-
-	// drawelements renderer
-	vec3_t			arrayverts[MAXSTUDIOVERTS];
-	vec3_t		arraynorms[MAXSTUDIOVERTS];
-	vec2_t			arraycoord[MAXSTUDIOVERTS];
-	unsigned short	arrayelems[MAXSTUDIOVERTS*6];
-	GLubyte			arraycolor[MAXSTUDIOVERTS][4];
-	uint			numverts;
-	uint			numelems;
-} studio_draw_state_t;
-
-// studio-related cvars
-CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw order for additive meshes" );
-CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
-CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
-static cvar_t			*cl_righthand = NULL;
-
-static r_studio_interface_t	*pStudioDraw;
-static studio_draw_state_t	g_studio;		// global studio state
-
-// global variables
-static qboolean m_fDoRemap;
-static mstudiomodel_t *m_pSubModel;
-static mstudiobodyparts_t *m_pBodyPart;
-static player_info_t *m_pPlayerInfo;
-static studiohdr_t *m_pStudioHeader;
-static float m_flGaitMovement;
-static int g_nTopColor, g_nBottomColor;	// remap colors
-static int g_nFaceFlags, g_nForceFaceFlags;
 
 /*
 ====================
