@@ -326,7 +326,10 @@ void GL_SoulnessApply( void )
 			gEngfuncs.Con_Printf( S_ERROR "Soulness: framebuffer copy failed (OpenGL error 0x%04X); effect skipped.\n", glError );
 			soulCopyErrorReported = true;
 		}
+		soulActiveTexture( GL_TEXTURE0_ARB );
 		pglBindTexture( GL_TEXTURE_2D, oldTexture );
+		soulActiveTexture( GL_TEXTURE1_ARB );
+		pglBindTexture( GL_TEXTURE_2D, oldDepthTextureBinding );
 		soulActiveTexture( oldActiveTexture );
 		return;
 	}
