@@ -1,0 +1,296 @@
+/*
+gl_soulness.c - full-scene Soulness atmospheric post-processing
+*/
+
+#include "gl_local.h"
+
+#ifndef GL_VIEWPORT
+#define GL_VIEWPORT 0x0BA2
+#endif
+#ifndef GL_CURRENT_PROGRAM
+#define GL_CURRENT_PROGRAM 0x8B8D
+#endif
+
+typedef GLuint (APIENTRY *soul_create_shader_t)( GLenum type );
+typedef void (APIENTRY *soul_shader_source_t)( GLuint shader, GLsizei count, const GLcharARB **source, const GLint *length );
+typedef void (APIENTRY *soul_compile_shader_t)( GLuint shader );
+typedef void (APIENTRY *soul_get_shader_iv_t)( GLuint shader, GLenum pname, GLint *params );
+typedef void (APIENTRY *soul_delete_shader_t)( GLuint shader );
+typedef GLuint (APIENTRY *soul_create_program_t)( void );
+typedef void (APIENTRY *soul_attach_shader_t)( GLuint program, GLuint shader );
+typedef void (APIENTRY *soul_bind_attrib_t)( GLuint program, GLuint index, const GLcharARB *name );
+typedef void (APIENTRY *soul_link_program_t)( GLuint program );
+typedef void (APIENTRY *soul_get_program_iv_t)( GLuint program, GLenum pname, GLint *params );
+typedef void (APIENTRY *soul_delete_program_t)( GLuint program );
+typedef void (APIENTRY *soul_use_program_t)( GLuint program );
+typedef GLint (APIENTRY *soul_get_uniform_t)( GLuint program, const GLcharARB *name );
+typedef void (APIENTRY *soul_uniform_1i_t)( GLint location, GLint value );
+typedef void (APIENTRY *soul_uniform_1f_t)( GLint location, GLfloat value );
+typedef void (APIENTRY *soul_uniform_2f_t)( GLint location, GLfloat x, GLfloat y );
+typedef void (APIENTRY *soul_enable_attrib_t)( GLuint index );
+typedef void (APIENTRY *soul_disable_attrib_t)( GLuint index );
+typedef void (APIENTRY *soul_attrib_pointer_t)( GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const GLvoid *pointer );
+typedef void (APIENTRY *soul_draw_arrays_t)( GLenum mode, GLint first, GLsizei count );
+typedef void (APIENTRY *soul_active_texture_t)( GLenum texture );
+typedef void (APIENTRY *soul_bind_buffer_t)( GLenum target, GLuint buffer );
+
+static soul_create_shader_t      soulCreateShader;
+static soul_shader_source_t      soulShaderSource;
+static soul_compile_shader_t     soulCompileShader;
+static soul_get_shader_iv_t      soulGetShaderiv;
+static soul_delete_shader_t      soulDeleteShader;
+static soul_create_program_t     soulCreateProgram;
+static soul_attach_shader_t      soulAttachShader;
+static soul_bind_attrib_t        soulBindAttribLocation;
+static soul_link_program_t       soulLinkProgram;
+static soul_get_program_iv_t     soulGetProgramiv;
+static soul_delete_program_t     soulDeleteProgram;
+static soul_use_program_t        soulUseProgram;
+static soul_get_uniform_t        soulGetUniformLocation;
+static soul_uniform_1i_t         soulUniform1i;
+static soul_uniform_1f_t         soulUniform1f;
+static soul_uniform_2f_t         soulUniform2f;
+static soul_enable_attrib_t      soulEnableVertexAttribArray;
+static soul_disable_attrib_t     soulDisableVertexAttribArray;
+static soul_attrib_pointer_t     soulVertexAttribPointer;
+static soul_draw_arrays_t        soulDrawArrays;
+static soul_active_texture_t     soulActiveTexture;
+static soul_bind_buffer_t        soulBindBuffer;
+
+static GLuint soulProgram;
+static GLuint soulTexture;
+static GLint soulSceneSampler = -1;
+static GLint soulTimeUniform = -1;
+static GLint soulResolutionUniform = -1;
+static qboolean soulAPIReady;
+static qboolean soulTriedInit;
+
+static qboolean GL_SoulnessLoadAPI( void )
+{
+	if( soulAPIReady )
+		return true;
+
+	soulCreateShader = (soul_create_shader_t)GL_GetProcAddress( "glCreateShader" );
+	soulShaderSource = (soul_shader_source_t)GL_GetProcAddress( "glShaderSource" );
+	soulCompileShader = (soul_compile_shader_t)GL_GetProcAddress( "glCompileShader" );
+	soulGetShaderiv = (soul_get_shader_iv_t)GL_GetProcAddress( "glGetShaderiv" );
+	soulDeleteShader = (soul_delete_shader_t)GL_GetProcAddress( "glDeleteShader" );
+	soulCreateProgram = (soul_create_program_t)GL_GetProcAddress( "glCreateProgram" );
+	soulAttachShader = (soul_attach_shader_t)GL_GetProcAddress( "glAttachShader" );
+	soulBindAttribLocation = (soul_bind_attrib_t)GL_GetProcAddress( "glBindAttribLocation" );
+	soulLinkProgram = (soul_link_program_t)GL_GetProcAddress( "glLinkProgram" );
+	soulGetProgramiv = (soul_get_program_iv_t)GL_GetProcAddress( "glGetProgramiv" );
+	soulDeleteProgram = (soul_delete_program_t)GL_GetProcAddress( "glDeleteProgram" );
+	soulUseProgram = (soul_use_program_t)GL_GetProcAddress( "glUseProgram" );
+	soulGetUniformLocation = (soul_get_uniform_t)GL_GetProcAddress( "glGetUniformLocation" );
+	soulUniform1i = (soul_uniform_1i_t)GL_GetProcAddress( "glUniform1i" );
+	soulUniform1f = (soul_uniform_1f_t)GL_GetProcAddress( "glUniform1f" );
+	soulUniform2f = (soul_uniform_2f_t)GL_GetProcAddress( "glUniform2f" );
+	soulEnableVertexAttribArray = (soul_enable_attrib_t)GL_GetProcAddress( "glEnableVertexAttribArray" );
+	soulDisableVertexAttribArray = (soul_disable_attrib_t)GL_GetProcAddress( "glDisableVertexAttribArray" );
+	soulVertexAttribPointer = (soul_attrib_pointer_t)GL_GetProcAddress( "glVertexAttribPointer" );
+	soulDrawArrays = (soul_draw_arrays_t)GL_GetProcAddress( "glDrawArrays" );
+	soulActiveTexture = (soul_active_texture_t)GL_GetProcAddress( "glActiveTexture" );
+	soulBindBuffer = (soul_bind_buffer_t)GL_GetProcAddress( "glBindBuffer" );
+
+	if( !soulCreateShader || !soulShaderSource || !soulCompileShader || !soulGetShaderiv
+		|| !soulDeleteShader || !soulCreateProgram || !soulAttachShader || !soulBindAttribLocation
+		|| !soulLinkProgram || !soulGetProgramiv || !soulDeleteProgram || !soulUseProgram
+		|| !soulGetUniformLocation || !soulUniform1i || !soulUniform1f || !soulUniform2f
+		|| !soulEnableVertexAttribArray || !soulDisableVertexAttribArray || !soulVertexAttribPointer
+		|| !soulDrawArrays || !soulActiveTexture || !soulBindBuffer )
+		return false;
+
+	soulAPIReady = true;
+	return true;
+}
+
+static GLuint GL_SoulnessCompile( GLenum type, const GLcharARB *source )
+{
+	GLuint shader = soulCreateShader( type );
+	GLint compiled = GL_FALSE;
+
+	if( !shader )
+		return 0;
+
+	soulShaderSource( shader, 1, &source, NULL );
+	soulCompileShader( shader );
+	soulGetShaderiv( shader, GL_OBJECT_COMPILE_STATUS_ARB, &compiled );
+
+	if( !compiled )
+	{
+		soulDeleteShader( shader );
+		return 0;
+	}
+
+	return shader;
+}
+
+static qboolean GL_SoulnessInit( void )
+{
+	static const GLcharARB vertexSource[] =
+		"attribute vec2 aPosition;\n"
+		"attribute vec2 aTexCoord;\n"
+		"varying vec2 vTexCoord;\n"
+		"void main() {\n"
+		" gl_Position = vec4(aPosition, 0.0, 1.0);\n"
+		" vTexCoord = aTexCoord;\n"
+		"}\n";
+	static const GLcharARB fragmentSource[] =
+		"#ifdef GL_ES\n"
+		"precision mediump float;\n"
+		"#endif\n"
+		"uniform sampler2D uScene;\n"
+		"uniform vec2 uResolution;\n"
+		"uniform float uTime;\n"
+		"varying vec2 vTexCoord;\n"
+		"void main() {\n"
+		" vec4 src = texture2D(uScene, vTexCoord);\n"
+		" float luma = dot(src.rgb, vec3(0.299, 0.587, 0.114));\n"
+		" vec3 cold = mix(src.rgb, vec3(luma * 0.76, luma * 0.88, luma * 0.94), 0.28);\n"
+		" cold = (cold - vec3(0.5)) * 1.08 + vec3(0.5);\n"
+		" vec2 p = vTexCoord * 2.0 - 1.0;\n"
+		" float vignette = 1.0 - smoothstep(0.35, 1.55, dot(p, p)) * 0.30;\n"
+		" float grain = fract(sin(dot(gl_FragCoord.xy + uResolution * (uTime * 0.0001), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;\n"
+		" vec3 color = cold * vignette + vec3(grain * 0.012);\n"
+		" gl_FragColor = vec4(color, src.a);\n"
+		"}\n";
+	GLuint vertex, fragment;
+	GLint linked = GL_FALSE;
+
+	if( soulTriedInit )
+		return soulProgram != 0;
+
+	soulTriedInit = true;
+
+	if( !GL_SoulnessLoadAPI() || !GL_Support( GL_SHADER_GLSL100_EXT ))
+		return false;
+
+	vertex = GL_SoulnessCompile( GL_VERTEX_SHADER_ARB, vertexSource );
+	if( !vertex )
+		return false;
+
+	fragment = GL_SoulnessCompile( GL_FRAGMENT_SHADER_ARB, fragmentSource );
+	if( !fragment )
+	{
+		soulDeleteShader( vertex );
+		return false;
+	}
+
+	soulProgram = soulCreateProgram();
+	if( !soulProgram )
+	{
+		soulDeleteShader( vertex );
+		soulDeleteShader( fragment );
+		return false;
+	}
+
+	soulAttachShader( soulProgram, vertex );
+	soulAttachShader( soulProgram, fragment );
+	soulBindAttribLocation( soulProgram, 0, "aPosition" );
+	soulBindAttribLocation( soulProgram, 1, "aTexCoord" );
+	soulLinkProgram( soulProgram );
+	soulGetProgramiv( soulProgram, GL_OBJECT_LINK_STATUS_ARB, &linked );
+	soulDeleteShader( vertex );
+	soulDeleteShader( fragment );
+
+	if( !linked )
+	{
+		soulDeleteProgram( soulProgram );
+		soulProgram = 0;
+		return false;
+	}
+
+	soulSceneSampler = soulGetUniformLocation( soulProgram, "uScene" );
+	soulTimeUniform = soulGetUniformLocation( soulProgram, "uTime" );
+	soulResolutionUniform = soulGetUniformLocation( soulProgram, "uResolution" );
+	return true;
+}
+
+void GL_SoulnessApply( void )
+{
+	static const GLfloat quad[] = {
+		-1.0f, -1.0f, 0.0f, 0.0f,
+		 1.0f, -1.0f, 1.0f, 0.0f,
+		-1.0f,  1.0f, 0.0f, 1.0f,
+		 1.0f,  1.0f, 1.0f, 1.0f
+	};
+	GLint viewport[4], oldProgram, oldActiveTexture, oldTexture, oldArrayBuffer;
+	GLint oldDepthMask;
+	GLboolean depthTest, blend, cull, scissor;
+
+	if( !r_soulness.value || !GL_SoulnessInit() )
+		return;
+
+	pglGetIntegerv( GL_VIEWPORT, viewport );
+	if( viewport[2] <= 0 || viewport[3] <= 0 )
+		return;
+
+	pglGetIntegerv( GL_CURRENT_PROGRAM, &oldProgram );
+	pglGetIntegerv( GL_ACTIVE_TEXTURE_ARB, &oldActiveTexture );
+	pglGetIntegerv( GL_DEPTH_WRITEMASK, &oldDepthMask );
+	pglGetIntegerv( GL_ARRAY_BUFFER_BINDING_ARB, &oldArrayBuffer );
+	depthTest = pglIsEnabled( GL_DEPTH_TEST );
+	blend = pglIsEnabled( GL_BLEND );
+	cull = pglIsEnabled( GL_CULL_FACE );
+	scissor = pglIsEnabled( GL_SCISSOR_TEST );
+
+	soulActiveTexture( GL_TEXTURE0_ARB );
+	pglGetIntegerv( GL_TEXTURE_BINDING_2D, &oldTexture );
+	if( !soulTexture )
+		pglGenTextures( 1, &soulTexture );
+
+	pglBindTexture( GL_TEXTURE_2D, soulTexture );
+	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+	pglCopyTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, viewport[0], viewport[1], viewport[2], viewport[3], 0 );
+
+	soulBindBuffer( GL_ARRAY_BUFFER_ARB, 0 );
+	pglDisable( GL_DEPTH_TEST );
+	pglDisable( GL_BLEND );
+	pglDisable( GL_CULL_FACE );
+	pglDisable( GL_SCISSOR_TEST );
+	pglDepthMask( GL_FALSE );
+
+	soulUseProgram( soulProgram );
+	soulUniform1i( soulSceneSampler, 0 );
+	soulUniform1f( soulTimeUniform, gp_cl ? gp_cl->time : 0.0f );
+	soulUniform2f( soulResolutionUniform, (float)viewport[2], (float)viewport[3] );
+
+	soulEnableVertexAttribArray( 0 );
+	soulEnableVertexAttribArray( 1 );
+	soulVertexAttribPointer( 0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( GLfloat ), quad );
+	soulVertexAttribPointer( 1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( GLfloat ), quad + 2 );
+	soulDrawArrays( GL_TRIANGLE_STRIP, 0, 4 );
+	soulDisableVertexAttribArray( 0 );
+	soulDisableVertexAttribArray( 1 );
+
+	soulBindBuffer( GL_ARRAY_BUFFER_ARB, oldArrayBuffer );
+	soulUseProgram( oldProgram );
+	pglBindTexture( GL_TEXTURE_2D, oldTexture );
+	soulActiveTexture( oldActiveTexture );
+
+	pglDepthMask( oldDepthMask );
+	if( depthTest ) pglEnable( GL_DEPTH_TEST ); else pglDisable( GL_DEPTH_TEST );
+	if( blend ) pglEnable( GL_BLEND ); else pglDisable( GL_BLEND );
+	if( cull ) pglEnable( GL_CULL_FACE ); else pglDisable( GL_CULL_FACE );
+	if( scissor ) pglEnable( GL_SCISSOR_TEST ); else pglDisable( GL_SCISSOR_TEST );
+}
+
+void GL_SoulnessShutdown( void )
+{
+	if( soulProgram && soulDeleteProgram )
+		soulDeleteProgram( soulProgram );
+	if( soulTexture )
+		pglDeleteTextures( 1, &soulTexture );
+
+	soulProgram = 0;
+	soulTexture = 0;
+	soulSceneSampler = -1;
+	soulTimeUniform = -1;
+	soulResolutionUniform = -1;
+	soulAPIReady = false;
+	soulTriedInit = false;
+}
