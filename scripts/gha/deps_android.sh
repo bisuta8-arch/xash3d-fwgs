@@ -67,6 +67,7 @@ PY
 # The Android helper expects real directories, not symlinks.
 rm -rf android/xash3d-fwgs android/hlsdk-xash3d android/xash-extras
 mkdir -p android/xash3d-fwgs android/hlsdk-xash3d android/xash-extras
-rsync -a --delete --exclude='.git' --exclude='android' --exclude='sdk' --exclude='hlsdk' --exclude='xash-extras' --exclude='build*' "$GITHUB_WORKSPACE/" android/xash3d-fwgs/
+# Exclude build directories only; the source file public/build.h is required.
+rsync -a --delete --exclude='.git' --exclude='android' --exclude='sdk' --exclude='hlsdk' --exclude='xash-extras' --exclude='build*/' "$GITHUB_WORKSPACE/" android/xash3d-fwgs/
 rsync -a --delete --exclude='.git' "$GITHUB_WORKSPACE/hlsdk/" android/hlsdk-xash3d/
 rsync -a --delete --exclude='.git' "$GITHUB_WORKSPACE/xash-extras/" android/xash-extras/
