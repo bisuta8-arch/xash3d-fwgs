@@ -832,6 +832,7 @@ extern convar_t	r_watershader;
 extern convar_t	r_soulness;
 extern convar_t	r_soulness_bloom;
 extern convar_t	r_soulness_ssr;
+extern convar_t	r_soulness_sunshafts;
 extern convar_t	r_soulness_pbr;
 void R_StudioPBRShutdown( void );
 extern convar_t r_ripple_updatetime;
