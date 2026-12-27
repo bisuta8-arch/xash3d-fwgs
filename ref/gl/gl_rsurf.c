@@ -18,6 +18,10 @@ GNU General Public License for more details.
 #include "mod_local.h"
 #include "atlas.h"
 
+#ifndef GL_FRONT_FACE
+#define GL_FRONT_FACE 0x0B46
+#endif
+
 #define TURBSCALE		( 256.0f / ( M_PI2 ))
 
 // speed up sin calculations
@@ -979,6 +983,8 @@ static GLint r_waterShaderFogColor;
 static GLint r_waterShaderFogDensity;
 static GLint r_waterShaderFogExp2;
 static GLint r_waterShaderFogEnabled;
+static GLint r_waterShaderBaseSampler;
+static GLint r_waterShaderPatternSampler;
 static qboolean r_waterShaderAttempted;
 
 static void GL_WaterShaderMatrixToArray( const matrix4x4 in, GLfloat out[16] )
@@ -1076,7 +1082,7 @@ static qboolean GL_WaterShaderInit( void )
 	r_waterShaderAttempted = true;
 
 	if( !GL_Support( GL_SHADER_OBJECTS_EXT ) || !GL_Support( GL_SHADER_GLSL100_EXT )
-		|| glConfig.max_teximage_units < 2 )
+		|| glConfig.max_teximage_units < 2 || !GL_Support( GL_ARB_MULTITEXTURE ))
 		return false;
 
 	r_waterShaderTexture = GL_LoadTexture( "gfx/water_shader.tga", NULL, 0, 0 );
@@ -1128,6 +1134,8 @@ static qboolean GL_WaterShaderInit( void )
 	r_waterShaderFogDensity = pglGetUniformLocationARB( program, "uFogDensity" );
 	r_waterShaderFogExp2 = pglGetUniformLocationARB( program, "uFogExp2" );
 	r_waterShaderFogEnabled = pglGetUniformLocationARB( program, "uFogEnabled" );
+	r_waterShaderBaseSampler = pglGetUniformLocationARB( program, "uBaseTexture" );
+	r_waterShaderPatternSampler = pglGetUniformLocationARB( program, "uWaterPattern" );
 
 	return true;
 }
@@ -1146,6 +1154,7 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	GLfloat projectionArray[16], modelViewArray[16];
 	GLint oldFrontFace = GL_CCW;
 	GLint oldArrayBuffer = 0;
+	qboolean hasVBO = GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT );
 	qboolean fogEnabled = glState.isFogEnabled;
 
 	if( !r_watershader.value || glConfig.context != CONTEXT_TYPE_GLES || !GL_WaterShaderInit() )
@@ -1156,8 +1165,8 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	GL_WaterShaderMatrixToArray( modelView, modelViewArray );
 
 	pglUseProgramObjectARB( r_waterShaderProgram );
-	pglUniform1iARB( pglGetUniformLocationARB( r_waterShaderProgram, "uBaseTexture" ), 0 );
-	pglUniform1iARB( pglGetUniformLocationARB( r_waterShaderProgram, "uWaterPattern" ), 1 );
+	pglUniform1iARB( r_waterShaderBaseSampler, 0 );
+	pglUniform1iARB( r_waterShaderPatternSampler, 1 );
 	pglUniformMatrix4fvARB( r_waterShaderMVP, 1, GL_FALSE, projectionArray );
 	pglUniformMatrix4fvARB( r_waterShaderModelView, 1, GL_FALSE, modelViewArray );
 	pglUniform1fARB( r_waterShaderTime, gp_cl->time );
@@ -1174,8 +1183,11 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	GL_SelectTexture( 0 );
 
 	// Client-side glpoly2_t arrays must not be interpreted as VBO offsets.
-	pglGetIntegerv( GL_ARRAY_BUFFER_BINDING_ARB, &oldArrayBuffer );
-	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
+	if( hasVBO )
+	{
+		pglGetIntegerv( GL_ARRAY_BUFFER_BINDING_ARB, &oldArrayBuffer );
+		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
+	}
 
 	pglEnableVertexAttribArrayARB( 0 );
 	pglEnableVertexAttribArrayARB( 1 );
@@ -1200,7 +1212,8 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 
 	pglDisableVertexAttribArrayARB( 0 );
 	pglDisableVertexAttribArrayARB( 1 );
-	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, oldArrayBuffer );
+	if( hasVBO )
+		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, oldArrayBuffer );
 	pglUseProgramObjectARB( 0 );
 
 	GL_SelectTexture( 1 );
