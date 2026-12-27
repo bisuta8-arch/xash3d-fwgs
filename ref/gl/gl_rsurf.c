@@ -2364,7 +2364,9 @@ static void R_BuildVBOSurfaceBasis( msurface_t *surf, float *normal, float *tang
 	VectorCopy( surf->texinfo->vecs[0], s );
 	dot = DotProduct( s, normal );
 	VectorMA( s, -dot, normal, s );
-	length = VectorNormalize( s );
+	length = sqrt( DotProduct( s, s ) );
+	if( length > 0.0001f )
+		VectorScale( s, 1.0f / length, s );
 
 	// Degenerate texture axes are unusual, but must not produce NaNs.
 	if( length < 0.0001f )
@@ -2379,7 +2381,9 @@ static void R_BuildVBOSurfaceBasis( msurface_t *surf, float *normal, float *tang
 		}
 		dot = DotProduct( s, normal );
 		VectorMA( s, -dot, normal, s );
-		VectorNormalize( s );
+		length = sqrt( DotProduct( s, s ) );
+		if( length > 0.0001f )
+			VectorScale( s, 1.0f / length, s );
 	}
 
 	VectorCopy( s, tangent );
