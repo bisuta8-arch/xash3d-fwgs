@@ -1185,7 +1185,7 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 		GL_SelectTexture( 1 );
 		if( oldUnit1Target != GL_NONE )
 			GL_Bind( 1, oldUnit1Texture );
-		else GL_EnableTextureUnit( 1, false );
+		else GL_TextureTarget( GL_NONE );
 		GL_SelectTexture( 0 );
 		return false;
 	}
