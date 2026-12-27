@@ -73,6 +73,7 @@ static GLint soulDepthSampler = -1;
 static GLint soulHasDepthUniform = -1;
 static GLint soulBloomUniform = -1;
 static GLint soulSSRUniform = -1;
+static GLint soulSunShaftsUniform = -1;
 static qboolean soulAPIReady;
 static qboolean soulTriedInit;
 
@@ -158,6 +159,7 @@ static qboolean GL_SoulnessInit( void )
 		"uniform float uHasDepth;\n"
 		"uniform float uBloom;\n"
 		"uniform float uSSR;\n"
+		"uniform float uSunShafts;\n"
 		"varying vec2 vTexCoord;\n"
 		"vec3 bloomSample(vec2 uv) {\n"
 		" vec3 c = texture2D(uScene, uv).rgb;\n"
@@ -175,6 +177,7 @@ static qboolean GL_SoulnessInit( void )
 		" float ao = 1.0;\n"
 		" vec3 bloom = vec3(0.0);\n"
 		" vec3 reflection = vec3(0.0);\n"
+		" float sunShafts = 0.0;\n"
 		" if (uBloom > 0.001) {\n"
 		"  vec2 bloomStep = 2.0 / max(uResolution, vec2(1.0));\n"
 		"  bloom = bloomSample(vTexCoord) * 0.20;\n"
@@ -246,8 +249,23 @@ static qboolean GL_SoulnessInit( void )
 		"   reflection = texture2D(uScene, hitUV).rgb * edgeMask * hitConfidence * distanceFade * reflectionStrength;\n"
 		"  }\n"
 		" }\n"
+		" if (uSunShafts > 0.001 && uHasDepth > 0.5) {\n"
+		"  vec2 toLight = vec2(0.5, 0.5) - vTexCoord;\n"
+		"  float shaftSum = 0.0;\n"
+		"  for (int i = 1; i <= 10; i++) {\n"
+		"   float t = float(i) / 10.0;\n"
+		"   vec2 sampleUV = vTexCoord + toLight * t;\n"
+		"   float sampleDepth = texture2D(uDepth, sampleUV).r;\n"
+		"   vec3 sampleColor = texture2D(uScene, sampleUV).rgb;\n"
+		"   float sampleLuma = dot(sampleColor, vec3(0.299, 0.587, 0.114));\n"
+		"   float skyMask = smoothstep(0.985, 0.9995, sampleDepth);\n"
+		"   float brightMask = smoothstep(0.62, 0.92, sampleLuma);\n"
+		"   shaftSum += skyMask * brightMask * (1.0 - t * 0.35);\n"
+		"  }\n"
+		"  sunShafts = shaftSum * 0.1 * clamp(uSunShafts, 0.0, 1.5);\n"
+		" }\n"
 		" float grain = fract(sin(dot(gl_FragCoord.xy + uResolution * (uTime * 0.0001), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;\n"
-		" vec3 color = cold * vignette * ao + bloom * clamp(uBloom, 0.0, 1.5) + reflection + vec3(grain * 0.012);\n"
+		" vec3 color = cold * vignette * ao + bloom * clamp(uBloom, 0.0, 1.5) + reflection + vec3(0.92, 0.84, 0.68) * sunShafts + vec3(grain * 0.012);\n"
 		" gl_FragColor = vec4(color, src.a);\n"
 		"}\n";
 	GLuint vertex, fragment;
@@ -303,6 +321,7 @@ static qboolean GL_SoulnessInit( void )
 	soulHasDepthUniform = soulGetUniformLocation( soulProgram, "uHasDepth" );
 	soulBloomUniform = soulGetUniformLocation( soulProgram, "uBloom" );
 	soulSSRUniform = soulGetUniformLocation( soulProgram, "uSSR" );
+	soulSunShaftsUniform = soulGetUniformLocation( soulProgram, "uSunShafts" );
 	return true;
 }
 
@@ -449,6 +468,7 @@ void GL_SoulnessApply( void )
 	soulUniform1f( soulHasDepthUniform, hasDepth );
 	soulUniform1f( soulBloomUniform, bound( 0.0f, r_soulness_bloom.value, 1.5f ));
 	soulUniform1f( soulSSRUniform, bound( 0.0f, r_soulness_ssr.value, 1.0f ));
+	soulUniform1f( soulSunShaftsUniform, bound( 0.0f, r_soulness_sunshafts.value, 1.5f ));
 	soulUniform1f( soulTimeUniform, gp_cl ? gp_cl->time : 0.0f );
 	soulUniform2f( soulResolutionUniform, (float)viewport[2], (float)viewport[3] );
 
@@ -505,6 +525,7 @@ void GL_SoulnessShutdown( void )
 	soulHasDepthUniform = -1;
 	soulBloomUniform = -1;
 	soulSSRUniform = -1;
+	soulSunShaftsUniform = -1;
 	soulAPIReady = false;
 	soulTriedInit = false;
 }
