@@ -2345,6 +2345,48 @@ typedef struct vbovertex_s
 	float tangent[4]; // xyz direction, w handedness
 } vbovertex_t;
 
+typedef void (APIENTRY *bsp_vertex_attrib_pointer_t)( GLuint, GLint, GLenum, GLboolean, GLsizei, const void * );
+typedef void (APIENTRY *bsp_enable_vertex_attrib_t)( GLuint );
+typedef void (APIENTRY *bsp_disable_vertex_attrib_t)( GLuint );
+
+static bsp_vertex_attrib_pointer_t bspVertexAttribPointer;
+static bsp_enable_vertex_attrib_t bspEnableVertexAttribArray;
+static bsp_disable_vertex_attrib_t bspDisableVertexAttribArray;
+static qboolean bspVertexAttribTried;
+
+static qboolean R_BSPVertexAttribAPI( void )
+{
+	if( !bspVertexAttribTried )
+	{
+		bspVertexAttribTried = true;
+		bspVertexAttribPointer = (bsp_vertex_attrib_pointer_t)GL_GetProcAddress( "glVertexAttribPointerARB" );
+		bspEnableVertexAttribArray = (bsp_enable_vertex_attrib_t)GL_GetProcAddress( "glEnableVertexAttribArrayARB" );
+		bspDisableVertexAttribArray = (bsp_disable_vertex_attrib_t)GL_GetProcAddress( "glDisableVertexAttribArrayARB" );
+	}
+	return bspVertexAttribPointer && bspEnableVertexAttribArray && bspDisableVertexAttribArray;
+}
+
+static void R_BSPSetupVertexBasisArrays( void )
+{
+	if( !R_BSPVertexAttribAPI() || glConfig.max_vertex_attribs < 4 )
+		return;
+
+	// Attribute locations 2 and 3 are reserved for BSP normal and tangent.
+	bspVertexAttribPointer( 2, 3, GL_FLOAT, GL_FALSE, sizeof( vbovertex_t ), (void*)offsetof( vbovertex_t, normal ) );
+	bspEnableVertexAttribArray( 2 );
+	bspVertexAttribPointer( 3, 4, GL_FLOAT, GL_FALSE, sizeof( vbovertex_t ), (void*)offsetof( vbovertex_t, tangent ) );
+	bspEnableVertexAttribArray( 3 );
+}
+
+static void R_BSPDisableVertexBasisArrays( void )
+{
+	if( !R_BSPVertexAttribAPI() )
+		return;
+
+	bspDisableVertexAttribArray( 2 );
+	bspDisableVertexAttribArray( 3 );
+}
+
 /*
 ===================
 R_BuildVBOSurfaceBasis
@@ -2990,6 +3032,7 @@ static void R_SetupVBOArrayStatic( vboarray_t *vbo, qboolean drawlightmap, qbool
 	{
 		// bind array
 		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, vbo->glindex );
+		R_BSPSetupVertexBasisArrays();
 		// dlights use same vertex array
 		if( vboarray.astate != VBO_ARRAY_DLIGHT )
 		{
@@ -3639,6 +3682,7 @@ static void R_DrawStaticDecals( vboarray_t *vbo, qboolean drawlightmap, int ilig
 static void R_ClearVBOState( qboolean drawlightmap, qboolean drawtextures )
 {
 	// restore states
+	R_BSPDisableVertexBasisArrays();
 	R_DisableDetail();
 
 	if( drawlightmap )
