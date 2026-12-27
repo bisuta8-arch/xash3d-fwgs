@@ -226,9 +226,10 @@ static qboolean R_StudioPBRInit( void )
 		"varying vec3 vViewPosition;\n"
 		"varying vec3 vViewNormal;\n"
 		"varying vec4 vLighting;\n"
+		"varying vec3 vLightDir;uniform vec3 uLightDir;\n"
 		"void main(){vec4 p=gl_ModelViewMatrix*gl_Vertex;gl_Position=gl_ProjectionMatrix*p;"
 		"vTexCoord=gl_MultiTexCoord0.xy;vViewPosition=p.xyz;"
-		"vViewNormal=normalize(gl_NormalMatrix*gl_Normal);vLighting=gl_Color;}\n";
+		"vViewNormal=normalize(gl_NormalMatrix*gl_Normal);vLightDir=normalize(gl_NormalMatrix*uLightDir);vLighting=gl_Color;}\n";
 	static const GLcharARB fragmentSource[]=
 		"uniform sampler2D uAlbedo;uniform sampler2D uNormal;uniform sampler2D uRoughness;"
 		"uniform sampler2D uMetalness;uniform sampler2D uAO;uniform sampler2D uORM;"
@@ -236,7 +237,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;"
 		"uniform vec3 uLightDir;uniform float uSunStrength;uniform float uSunLight;"
-		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;"
+		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;varying vec3 vLightDir;"
 		"void main(){vec4 a=texture2D(uAlbedo,vTexCoord);vec3 N=normalize(vViewNormal);"
 		"if(uHasNormal>0.5){vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);"
 		"vec2 du1=dFdx(vTexCoord),du2=dFdy(vTexCoord);"
@@ -249,7 +250,7 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);vec3 V=normalize(-vViewPosition);"
 		"float f=pow(1.0-max(dot(N,V),0.0),5.0);vec3 F0=mix(vec3(0.04),a.rgb,metal);F0*=mix(vec3(1.0),texture2D(uSpecular,vTexCoord).rgb,uHasSpecular);"
 		"vec3 sheen=F0*f*(0.10+(1.0-r)*0.55);"
-		"vec3 L=normalize(gl_NormalMatrix*uLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
+		"vec3 L=normalize(vLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
 		"float sunPower=mix(96.0,6.0,r*r);float sunSpec=pow(max(dot(N,H),0.0),sunPower)*ndotl;"
 		"vec3 sunF=F0+(1.0-F0)*pow(1.0-max(dot(V,H),0.0),5.0);"
 		"vec3 sun=sunF*sunSpec*uSunStrength*uSunLight*vec3(1.0,0.94,0.82);"
