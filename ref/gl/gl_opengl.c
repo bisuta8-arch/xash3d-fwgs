@@ -37,7 +37,7 @@ CVAR_DEFINE( r_vbo_detail, "gl_vbo_detail", "0", FCVAR_GLCONFIG, "detail vbo mod
 CVAR_DEFINE( r_vbo_dlightmode, "gl_vbo_dlightmode", "1", FCVAR_GLCONFIG, "vbo dlight rendering mode (0-1)" );
 CVAR_DEFINE( r_vbo_overbrightmode, "gl_vbo_overbrightmode", "0", FCVAR_GLCONFIG, "vbo overbright rendering mode (0-1)" );
 CVAR_DEFINE_AUTO( r_ripple, "0", FCVAR_GLCONFIG, "enable software-like water texture ripple simulation" );
-CVAR_DEFINE_AUTO( r_watershader, "0", FCVAR_GLCONFIG, "enable GLSL ES water shader using gfx/water_shader.tga" );
+CVAR_DEFINE_AUTO( r_watershader, "0", FCVAR_GLCONFIG, "enable optional GLSL water material shader" );
 CVAR_DEFINE_AUTO( r_soulness, "0", FCVAR_GLCONFIG, "enable Soulness full-scene atmospheric post-processing" );
 CVAR_DEFINE_AUTO( r_soulness_bloom, "0", FCVAR_GLCONFIG, "Soulness bright-pass bloom strength (0 disables, 1.0 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_ssr, "0", FCVAR_GLCONFIG, "Soulness screen-space reflection approximation (0 disables, 1 normal)" );
