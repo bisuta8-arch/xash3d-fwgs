@@ -41,6 +41,7 @@ CVAR_DEFINE_AUTO( r_watershader, "0", FCVAR_GLCONFIG, "enable GLSL ES water shad
 CVAR_DEFINE_AUTO( r_soulness, "0", FCVAR_GLCONFIG, "enable Soulness full-scene atmospheric post-processing" );
 CVAR_DEFINE_AUTO( r_soulness_bloom, "0", FCVAR_GLCONFIG, "Soulness bright-pass bloom strength (0 disables, 1.0 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_ssr, "0", FCVAR_GLCONFIG, "Soulness screen-space reflection approximation (0 disables, 1 normal)" );
+CVAR_DEFINE_AUTO( r_soulness_sunshafts, "0", FCVAR_GLCONFIG, "Soulness screen-space sun shafts strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR material response for compatible studio models" );
 CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple simulation is" );
 CVAR_DEFINE_AUTO( r_ripple_spawntime, "0.1", FCVAR_GLCONFIG, "how fast new ripples spawn" );
@@ -1266,6 +1267,7 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_bloom );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_ssr );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_sunshafts );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_pbr );
 	gEngfuncs.Cvar_RegisterVariable( &r_ripple_updatetime );
 	gEngfuncs.Cvar_RegisterVariable( &r_ripple_spawntime );
