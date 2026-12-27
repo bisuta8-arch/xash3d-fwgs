@@ -276,8 +276,17 @@ void GL_SoulnessApply( void )
 	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
 	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 
-	/* GLES2 guarantees CopyTexSubImage2D; avoid redefining the texture from the FBO. */
 	while( pglGetError() != GL_NO_ERROR ) {}
+#if XASH_WES
+	/* gl-wes-v2 does not implement CopyTexSubImage2D; CopyTexImage2D is available. */
+	pglCopyTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, viewport[0], viewport[1], viewport[2], viewport[3], 0 );
+	glError = pglGetError();
+	if( glError == GL_NO_ERROR )
+	{
+		soulTextureWidth = viewport[2];
+		soulTextureHeight = viewport[3];
+	}
+#else
 	if( soulTextureWidth != viewport[2] || soulTextureHeight != viewport[3] )
 	{
 		pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, viewport[2], viewport[3], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
@@ -298,9 +307,11 @@ void GL_SoulnessApply( void )
 		pglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], viewport[2], viewport[3] );
 		glError = pglGetError();
 	}
+#endif
 
 	soulActiveTexture( GL_TEXTURE1_ARB );
 	pglGetIntegerv( GL_TEXTURE_BINDING_2D, &oldDepthTextureBinding );
+#if !XASH_WES
 	if( glError == GL_NO_ERROR && GL_Support( GL_DEPTH_TEXTURE ) && glConfig.max_teximage_units > 1 && (GL_RenderTargetsActive() ? (GL_Support( GL_FRAMEBUFFER_BLIT_EXT ) && tr.targets.scene.width == tr.targets.screen.width && tr.targets.scene.height == tr.targets.screen.height) : glConfig.msaasamples <= 0))
 	{
 		if( !soulDepthTexture )
@@ -333,6 +344,10 @@ void GL_SoulnessApply( void )
 	{
 		pglBindTexture( GL_TEXTURE_2D, oldDepthTextureBinding );
 	}
+#else
+	/* WES has no CopyTexSubImage2D entry point, so leave depth AO disabled. */
+	pglBindTexture( GL_TEXTURE_2D, oldDepthTextureBinding );
+#endif
 
 	if( glError != GL_NO_ERROR )
 	{
