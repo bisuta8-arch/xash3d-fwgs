@@ -3385,6 +3385,70 @@ R_StudioLoadTexture
 load model texture with unique name
 ====================
 */
+enum
+{
+	STUDIO_PBR_AO,
+	STUDIO_PBR_NORMAL,
+	STUDIO_PBR_ROUGHNESS,
+	STUDIO_PBR_SPECULAR,
+	STUDIO_PBR_GLOSSINESS,
+	STUDIO_PBR_METALNESS,
+	STUDIO_PBR_EMISSIVE,
+	STUDIO_PBR_ORM,
+	STUDIO_PBR_MAP_COUNT
+};
+
+static int studio_pbr_maps[MAX_TEXTURES][STUDIO_PBR_MAP_COUNT];
+static const char *studio_pbr_suffixes[STUDIO_PBR_MAP_COUNT] =
+{
+	"ao", "normal", "roughness", "specular",
+	"glossiness", "metalness", "emissive", "orm"
+};
+
+static void R_StudioLoadPBRMaps( const char *mdlname, const char *name, int basetex )
+{
+	char path[128];
+
+	if( basetex <= 0 || basetex >= MAX_TEXTURES || !Mod_AllowMaterials( ))
+		return;
+
+	for( int i = 0; i < STUDIO_PBR_MAP_COUNT; i++ )
+	{
+		if( studio_pbr_maps[basetex][i] )
+			continue;
+
+		if( !R_SearchForTextureReplacement( path, sizeof( path ), mdlname,
+			"materials/%s/%s_%s.tga", mdlname, name, studio_pbr_suffixes[i] ))
+			continue;
+
+		int flags = ( i == STUDIO_PBR_NORMAL ) ? TF_NORMALMAP : 0;
+		studio_pbr_maps[basetex][i] = GL_LoadTexture( path, NULL, 0, flags );
+	}
+}
+
+int R_StudioGetPBRTexture( int basetex, int map )
+{
+	if( basetex <= 0 || basetex >= MAX_TEXTURES || map < 0 || map >= STUDIO_PBR_MAP_COUNT )
+		return 0;
+
+	return studio_pbr_maps[basetex][map];
+}
+
+static void R_StudioFreePBRMaps( int basetex )
+{
+	if( basetex <= 0 || basetex >= MAX_TEXTURES )
+		return;
+
+	for( int i = 0; i < STUDIO_PBR_MAP_COUNT; i++ )
+	{
+		if( studio_pbr_maps[basetex][i] )
+		{
+			GL_FreeTexture( studio_pbr_maps[basetex][i] );
+			studio_pbr_maps[basetex][i] = 0;
+		}
+	}
+}
+
 static void R_StudioLoadTexture( model_t *mod, studiohdr_t *phdr, mstudiotexture_t *ptexture )
 {
 	int		flags = 0;
@@ -3482,6 +3546,9 @@ static void R_StudioLoadTexture( model_t *mod, studiohdr_t *phdr, mstudiotexture
 		// duplicate texnum for easy acess
 		tx->gl_texturenum = ptexture->index;
 	}
+
+	if( ptexture->index != tr.defaultTexture )
+		R_StudioLoadPBRMaps( mdlname, name, ptexture->index );
 }
 
 /*
@@ -3521,6 +3588,7 @@ void Mod_StudioUnloadTextures( void *data )
 	// release all textures
 	for( int i = 0; i < phdr->numtextures; i++ )
 	{
+		R_StudioFreePBRMaps( ptexture[i].index );
 		if( ptexture[i].index == tr.defaultTexture )
 			continue;
 		GL_FreeTexture( ptexture[i].index );
