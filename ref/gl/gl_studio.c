@@ -157,6 +157,7 @@ typedef void (APIENTRY *studio_pbr_use_program_t)( GLuint );
 typedef GLint (APIENTRY *studio_pbr_get_uniform_t)( GLuint, const GLcharARB * );
 typedef void (APIENTRY *studio_pbr_uniform_1i_t)( GLint, GLint );
 typedef void (APIENTRY *studio_pbr_uniform_1f_t)( GLint, GLfloat );
+typedef void (APIENTRY *studio_pbr_uniform_3f_t)( GLint, GLfloat, GLfloat, GLfloat );
 static studio_pbr_create_shader_t studioPBRCreateShader;
 static studio_pbr_shader_source_t studioPBRShaderSource;
 static studio_pbr_compile_shader_t studioPBRCompileShader;
@@ -171,6 +172,7 @@ static studio_pbr_use_program_t studioPBRUseProgram;
 static studio_pbr_get_uniform_t studioPBRGetUniformLocation;
 static studio_pbr_uniform_1i_t studioPBRUniform1i;
 static studio_pbr_uniform_1f_t studioPBRUniform1f;
+static studio_pbr_uniform_3f_t studioPBRUniform3f;
 static GLuint studioPBRProgram;
 static GLint studioPBRAlbedoSampler=-1, studioPBRNormalSampler=-1;
 static GLint studioPBRRoughnessSampler=-1, studioPBRMetalnessSampler=-1, studioPBRAOSampler=-1, studioPBRORMSampler=-1;
@@ -178,6 +180,7 @@ static GLint studioPBRSpecularSampler=-1, studioPBRGlossinessSampler=-1, studioP
 static GLint studioPBRHasEmissive=-1;
 static GLint studioPBRHasNormal=-1, studioPBRHasRoughness=-1, studioPBRHasMetalness=-1, studioPBRHasAO=-1, studioPBRHasORM=-1;
 static GLint studioPBRHasSpecular=-1, studioPBRHasGlossiness=-1;
+static GLint studioPBRLightDir=-1, studioPBRSunStrength=-1, studioPBRSunLight=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
 
@@ -198,10 +201,11 @@ static qboolean R_StudioPBRLoadAPI( void )
 	studioPBRGetUniformLocation=(studio_pbr_get_uniform_t)GL_GetProcAddress("glGetUniformLocation");
 	studioPBRUniform1i=(studio_pbr_uniform_1i_t)GL_GetProcAddress("glUniform1i");
 	studioPBRUniform1f=(studio_pbr_uniform_1f_t)GL_GetProcAddress("glUniform1f");
+	studioPBRUniform3f=(studio_pbr_uniform_3f_t)GL_GetProcAddress("glUniform3f");
 	if(!studioPBRCreateShader||!studioPBRShaderSource||!studioPBRCompileShader||!studioPBRGetShaderiv||
 		!studioPBRDeleteShader||!studioPBRCreateProgram||!studioPBRAttachShader||!studioPBRLinkProgram||
 		!studioPBRGetProgramiv||!studioPBRDeleteProgram||!studioPBRUseProgram||
-		!studioPBRGetUniformLocation||!studioPBRUniform1i||!studioPBRUniform1f) return false;
+		!studioPBRGetUniformLocation||!studioPBRUniform1i||!studioPBRUniform1f||!studioPBRUniform3f) return false;
 	studioPBRAPIReady=true;
 	return true;
 }
@@ -231,6 +235,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;"
+		"uniform vec3 uLightDir;uniform float uSunStrength;uniform float uSunLight;"
 		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;"
 		"void main(){vec4 a=texture2D(uAlbedo,vTexCoord);vec3 N=normalize(vViewNormal);"
 		"if(uHasNormal>0.5){vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);"
@@ -244,8 +249,12 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);vec3 V=normalize(-vViewPosition);"
 		"float f=pow(1.0-max(dot(N,V),0.0),5.0);vec3 F0=mix(vec3(0.04),a.rgb,metal);F0*=mix(vec3(1.0),texture2D(uSpecular,vTexCoord).rgb,uHasSpecular);"
 		"vec3 sheen=F0*f*(0.10+(1.0-r)*0.55);"
+		"vec3 L=normalize(gl_NormalMatrix*uLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
+		"float sunPower=mix(96.0,6.0,r*r);float sunSpec=pow(max(dot(N,H),0.0),sunPower)*ndotl;"
+		"vec3 sunF=F0+(1.0-F0)*pow(1.0-max(dot(V,H),0.0),5.0);"
+		"vec3 sun=sunF*sunSpec*uSunStrength*uSunLight*vec3(1.0,0.94,0.82);"
 		"vec3 emissive=texture2D(uEmissive,vTexCoord).rgb*uHasEmissive;"
-		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+sheen+emissive,a.a*vLighting.a);}";
+		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+sheen+sun+emissive,a.a*vLighting.a);}";
 	GLuint vs,fs; GLint linked=GL_FALSE;
 	if(studioPBRTriedInit) return studioPBRProgram!=0;
 	studioPBRTriedInit=true;
@@ -276,6 +285,9 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRHasSpecular=studioPBRGetUniformLocation(studioPBRProgram,"uHasSpecular");
 	studioPBRHasGlossiness=studioPBRGetUniformLocation(studioPBRProgram,"uHasGlossiness");
 	studioPBRHasEmissive=studioPBRGetUniformLocation(studioPBRProgram,"uHasEmissive");
+	studioPBRLightDir=studioPBRGetUniformLocation(studioPBRProgram,"uLightDir");
+	studioPBRSunStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSunStrength");
+	studioPBRSunLight=studioPBRGetUniformLocation(studioPBRProgram,"uSunLight");
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&oldProgram);
 	studioPBRUseProgram(studioPBRProgram);
 	studioPBRUniform1i(studioPBRAlbedoSampler,0);studioPBRUniform1i(studioPBRNormalSampler,1);
@@ -288,7 +300,7 @@ static qboolean R_StudioPBRInit( void )
 static qboolean R_StudioPBRBegin( int basetex )
 {
 	int n,r,m,ao,orm,spec,gloss,emissive,emissiveUnit=-1;
-	if(!r_soulness_pbr.value||basetex<=0||!R_StudioPBRInit()) return false;
+	if((!r_soulness_pbr.value&&!r_soulness_studio_sun.value)||basetex<=0||!R_StudioPBRInit()) return false;
 	n=R_StudioGetPBRTexture(basetex,STUDIO_PBR_NORMAL);
 	r=R_StudioGetPBRTexture(basetex,STUDIO_PBR_ROUGHNESS);
 	m=R_StudioGetPBRTexture(basetex,STUDIO_PBR_METALNESS);
@@ -297,7 +309,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	spec=R_StudioGetPBRTexture(basetex,STUDIO_PBR_SPECULAR);
 	gloss=R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS);
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
-	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive) return false;
+	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!r_soulness_studio_sun.value) return false;
 	if(emissive)
 	{
 		if(GL_MaxTextureUnits()>8) emissiveUnit=8;
@@ -325,6 +337,9 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasGlossiness,gloss?1.0f:0.0f);
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
+	studioPBRUniform3f(studioPBRLightDir,-g_studio.lightvec[0],-g_studio.lightvec[1],-g_studio.lightvec[2]);
+	studioPBRUniform1f(studioPBRSunStrength,bound(0.0f,r_soulness_studio_sun.value,2.0f));
+	studioPBRUniform1f(studioPBRSunLight,bound(0.0f,g_studio.shadelight/255.0f,1.0f));
 	GL_SelectTexture(0);
 	return true;
 }
@@ -340,6 +355,7 @@ void R_StudioPBRShutdown( void )
 	studioPBRRoughnessSampler=studioPBRMetalnessSampler=studioPBRAOSampler=-1;
 	studioPBRHasNormal=studioPBRHasRoughness=studioPBRHasMetalness=studioPBRHasAO=studioPBRHasORM=-1;
 	studioPBRHasSpecular=studioPBRHasGlossiness=studioPBRHasEmissive=-1;
+	studioPBRLightDir=studioPBRSunStrength=studioPBRSunLight=-1;
 	studioPBREmissiveSampler=-1;
 	studioPBRAPIReady=false;studioPBRTriedInit=false;
 }
