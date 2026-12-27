@@ -958,7 +958,261 @@ EmitWaterPolys
 Does a water warp on the pre-fragmented glpoly_t chain
 =============
 */
-static void EmitWaterPolys( msurface_t *warp, qboolean reverse, qboolean ripples )
+#if !XASH_GL_STATIC
+/*
+=================
+GL_WaterShaderInit
+
+Initialize the optional GLSL ES 1.00 water material. Keep this local to
+gl_rsurf.c so renderers without shader-object entry points remain unaffected.
+=================
+*/
+static GLhandleARB r_waterShaderProgram;
+static int r_waterShaderTexture;
+static GLint r_waterShaderMVP;
+static GLint r_waterShaderModelView;
+static GLint r_waterShaderTime;
+static GLint r_waterShaderWaveHeight;
+static GLint r_waterShaderRipples;
+static GLint r_waterShaderAlpha;
+static GLint r_waterShaderFogColor;
+static GLint r_waterShaderFogDensity;
+static GLint r_waterShaderFogExp2;
+static GLint r_waterShaderFogEnabled;
+static qboolean r_waterShaderAttempted;
+
+static void GL_WaterShaderMatrixToArray( const matrix4x4 in, GLfloat out[16] )
+{
+	int row, col;
+
+	for( row = 0; row < 4; row++ )
+		for( col = 0; col < 4; col++ )
+			out[col * 4 + row] = in[row][col];
+}
+
+static GLhandleARB GL_WaterShaderCompile( GLenum type, const GLcharARB *source )
+{
+	GLhandleARB shader = pglCreateShaderObjectARB( type );
+	GLint compiled = GL_FALSE;
+
+	if( !shader )
+		return 0;
+
+	pglShaderSourceARB( shader, 1, &source, NULL );
+	pglCompileShaderARB( shader );
+	pglGetObjectParameterivARB( shader, GL_OBJECT_COMPILE_STATUS_ARB, &compiled );
+
+	if( !compiled )
+	{
+		pglDeleteObjectARB( shader );
+		return 0;
+	}
+
+	return shader;
+}
+
+static qboolean GL_WaterShaderInit( void )
+{
+	static const GLcharARB vertexSource[] =
+		"precision highp float;\n"
+		"attribute vec3 aPosition;\n"
+		"attribute vec2 aTexCoord;\n"
+		"uniform mat4 uProjection;\n"
+		"uniform mat4 uModelView;\n"
+		"uniform float uTime;\n"
+		"uniform float uWaveHeight;\n"
+		"uniform float uRipples;\n"
+		"varying vec2 vTexCoord;\n"
+		"varying vec2 vPatternCoord;\n"
+		"varying float vEyeDepth;\n"
+		"void main() {\n"
+		" vec3 pos = aPosition;\n"
+		" float w1 = sin(uTime * 3.9269908 + pos.y + pos.x) * 8.0 + 8.0;\n"
+		" float w2 = (sin(pos.x * 5.0 * 0.02454369 + uTime * 4.196971 - pos.y * 0.02454369) * 8.0 + 8.0) * 0.8;\n"
+		" pos.z += (w1 + w2) * uWaveHeight;\n"
+		" vec2 uv = aTexCoord;\n"
+		" if (uRipples < 0.5) {\n"
+		"  uv.x += sin(aTexCoord.y * 0.125 + uTime) * 8.0;\n"
+		"  uv.y += sin(aTexCoord.x * 0.125 + uTime) * 8.0;\n"
+		" }\n"
+		" vTexCoord = uv * (1.0 / 64.0);\n"
+		" vPatternCoord = vTexCoord * 1.5 + vec2(uTime * 0.018, -uTime * 0.013);\n"
+		" vec4 eye = uModelView * vec4(pos, 1.0);\n"
+		" vEyeDepth = abs(eye.z);\n"
+		" gl_Position = uProjection * eye;\n"
+		"}\n";
+	static const GLcharARB fragmentSource[] =
+		"precision mediump float;\n"
+		"uniform sampler2D uBaseTexture;\n"
+		"uniform sampler2D uWaterPattern;\n"
+		"uniform float uTime;\n"
+		"uniform float uAlpha;\n"
+		"uniform vec3 uFogColor;\n"
+		"uniform float uFogDensity;\n"
+		"uniform float uFogExp2;\n"
+		"uniform float uFogEnabled;\n"
+		"varying vec2 vTexCoord;\n"
+		"varying vec2 vPatternCoord;\n"
+		"varying float vEyeDepth;\n"
+		"void main() {\n"
+		" vec4 base = texture2D(uBaseTexture, vTexCoord);\n"
+		" vec4 pattern = texture2D(uWaterPattern, vPatternCoord);\n"
+		" float detail = dot(pattern.rgb, vec3(0.299, 0.587, 0.114));\n"
+		" float shimmer = 0.5 + 0.5 * sin((vTexCoord.x + vTexCoord.y) * 18.0 + uTime * 2.0);\n"
+		" vec3 rgb = base.rgb * (0.86 + 0.14 * detail) + vec3(0.12 * detail * shimmer);\n"
+		" if (uFogEnabled > 0.5) {\n"
+		"  float d = uFogDensity * vEyeDepth;\n"
+		"  float fog = (uFogExp2 > 0.5) ? exp(-(d * d)) : exp(-d);\n"
+		"  rgb = mix(uFogColor, rgb, clamp(fog, 0.0, 1.0));\n"
+		" }\n"
+		" gl_FragColor = vec4(rgb, base.a * uAlpha);\n"
+		"}\n";
+	GLhandleARB vertex, fragment, program;
+	GLint linked = GL_FALSE;
+
+	if( r_waterShaderAttempted )
+		return r_waterShaderProgram != 0 && r_waterShaderTexture != 0;
+
+	r_waterShaderAttempted = true;
+
+	if( !GL_Support( GL_SHADER_OBJECTS_EXT ) || !GL_Support( GL_SHADER_GLSL100_EXT )
+		|| glConfig.max_teximage_units < 2 )
+		return false;
+
+	r_waterShaderTexture = GL_LoadTexture( "gfx/water_shader.tga", NULL, 0, 0 );
+	if( !r_waterShaderTexture )
+		return false;
+
+	vertex = GL_WaterShaderCompile( GL_VERTEX_SHADER_ARB, vertexSource );
+	if( !vertex )
+		return false;
+
+	fragment = GL_WaterShaderCompile( GL_FRAGMENT_SHADER_ARB, fragmentSource );
+	if( !fragment )
+	{
+		pglDeleteObjectARB( vertex );
+		return false;
+	}
+
+	program = pglCreateProgramObjectARB();
+	if( !program )
+	{
+		pglDeleteObjectARB( vertex );
+		pglDeleteObjectARB( fragment );
+		return false;
+	}
+
+	pglAttachObjectARB( program, vertex );
+	pglAttachObjectARB( program, fragment );
+	pglBindAttribLocationARB( program, 0, "aPosition" );
+	pglBindAttribLocationARB( program, 1, "aTexCoord" );
+	pglLinkProgramARB( program );
+	pglGetObjectParameterivARB( program, GL_OBJECT_LINK_STATUS_ARB, &linked );
+	pglDeleteObjectARB( vertex );
+	pglDeleteObjectARB( fragment );
+
+	if( !linked )
+	{
+		pglDeleteObjectARB( program );
+		return false;
+	}
+
+	r_waterShaderProgram = program;
+	r_waterShaderMVP = pglGetUniformLocationARB( program, "uProjection" );
+	r_waterShaderModelView = pglGetUniformLocationARB( program, "uModelView" );
+	r_waterShaderTime = pglGetUniformLocationARB( program, "uTime" );
+	r_waterShaderWaveHeight = pglGetUniformLocationARB( program, "uWaveHeight" );
+	r_waterShaderRipples = pglGetUniformLocationARB( program, "uRipples" );
+	r_waterShaderAlpha = pglGetUniformLocationARB( program, "uAlpha" );
+	r_waterShaderFogColor = pglGetUniformLocationARB( program, "uFogColor" );
+	r_waterShaderFogDensity = pglGetUniformLocationARB( program, "uFogDensity" );
+	r_waterShaderFogExp2 = pglGetUniformLocationARB( program, "uFogExp2" );
+	r_waterShaderFogEnabled = pglGetUniformLocationARB( program, "uFogEnabled" );
+
+	return true;
+}
+
+/*
+=================
+GL_WaterShaderDraw
+
+Draw BSP water polygons with client-side vertex arrays. The original
+texture (or ripple texture selected by R_UploadRipples) remains on unit 0.
+=================
+*/
+static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean ripples, float waveHeight, float alpha )
+{
+	matrix4x4 modelView;
+	GLfloat projectionArray[16], modelViewArray[16];
+	GLint oldFrontFace = GL_CCW;
+	qboolean fogEnabled = glState.isFogEnabled;
+
+	if( !r_watershader.value || glConfig.context != CONTEXT_TYPE_GLES || !GL_WaterShaderInit() )
+		return false;
+
+	Matrix4x4_Copy( modelView, RI.modelviewMatrix );
+	GL_WaterShaderMatrixToArray( RI.projectionMatrix, projectionArray );
+	GL_WaterShaderMatrixToArray( modelView, modelViewArray );
+
+	pglUseProgramObjectARB( r_waterShaderProgram );
+	pglUniform1iARB( pglGetUniformLocationARB( r_waterShaderProgram, "uBaseTexture" ), 0 );
+	pglUniform1iARB( pglGetUniformLocationARB( r_waterShaderProgram, "uWaterPattern" ), 1 );
+	pglUniformMatrix4fvARB( r_waterShaderMVP, 1, GL_FALSE, projectionArray );
+	pglUniformMatrix4fvARB( r_waterShaderModelView, 1, GL_FALSE, modelViewArray );
+	pglUniform1fARB( r_waterShaderTime, gp_cl->time );
+	pglUniform1fARB( r_waterShaderWaveHeight, waveHeight );
+	pglUniform1fARB( r_waterShaderRipples, ripples ? 1.0f : 0.0f );
+	pglUniform1fARB( r_waterShaderAlpha, alpha );
+	pglUniform3fARB( r_waterShaderFogColor, RI.fogColor[0], RI.fogColor[1], RI.fogColor[2] );
+	pglUniform1fARB( r_waterShaderFogDensity, RI.fogDensity );
+	pglUniform1fARB( r_waterShaderFogExp2, FBitSet( gp_host->features, ENGINE_QUAKE_COMPATIBLE ) ? 1.0f : 0.0f );
+	pglUniform1fARB( r_waterShaderFogEnabled, fogEnabled ? 1.0f : 0.0f );
+
+	GL_SelectTexture( 1 );
+	GL_Bind( 1, r_waterShaderTexture );
+	GL_SelectTexture( 0 );
+
+	pglEnableVertexAttribArrayARB( 0 );
+	pglEnableVertexAttribArrayARB( 1 );
+	pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, VERTEXSIZE * sizeof( float ), warp->polys->verts[0] );
+	pglVertexAttribPointerARB( 1, 2, GL_FLOAT, GL_FALSE, VERTEXSIZE * sizeof( float ), &warp->polys->verts[0][3] );
+
+	if( reverse )
+	{
+		pglGetIntegerv( GL_FRONT_FACE, &oldFrontFace );
+		pglFrontFace( oldFrontFace == GL_CW ? GL_CCW : GL_CW );
+	}
+
+	for( glpoly2_t *p = warp->polys; p; p = p->next )
+	{
+		pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, VERTEXSIZE * sizeof( float ), p->verts[0] );
+		pglVertexAttribPointerARB( 1, 2, GL_FLOAT, GL_FALSE, VERTEXSIZE * sizeof( float ), &p->verts[0][3] );
+		pglDrawArrays( GL_TRIANGLE_FAN, 0, p->numverts );
+	}
+
+	if( reverse )
+		pglFrontFace( oldFrontFace );
+
+	pglDisableVertexAttribArrayARB( 0 );
+	pglDisableVertexAttribArrayARB( 1 );
+	pglUseProgramObjectARB( 0 );
+
+	GL_SelectTexture( 1 );
+	GL_Bind( 1, 0 );
+	GL_SelectTexture( 0 );
+
+	return true;
+}
+#else
+static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean ripples, float waveHeight, float alpha )
+{
+	(void)warp; (void)reverse; (void)ripples; (void)waveHeight; (void)alpha;
+	return false;
+}
+#endif
+
+
+static void EmitWaterPolys( msurface_t *warp, qboolean reverse, qboolean ripples, float alpha )
 {
 	float	waveHeight;
 
@@ -973,6 +1227,12 @@ static void EmitWaterPolys( msurface_t *warp, qboolean reverse, qboolean ripples
 
 	// reset fog color for nonlightmapped water
 	GL_ResetFogColor();
+
+	if( GL_WaterShaderDraw( warp, reverse, ripples, waveHeight, alpha ))
+	{
+		GL_SetupFogColorForSurfaces();
+		return;
+	}
 
 	if( useQuads )
 		pglBegin( GL_QUADS );
@@ -1538,7 +1798,7 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
 	if( FBitSet( fa->flags, SURF_DRAWTURB ))
 	{
 		// warp texture
-		EmitWaterPolys( fa, cull_type == CULL_BACKSIDE, R_UploadRipples( t ));
+		EmitWaterPolys( fa, cull_type == CULL_BACKSIDE, R_UploadRipples( t ), 1.0f );
 
 		// add lightmaps if requested
 		if( Mod_HaveLightmappedWater( ))
@@ -1713,7 +1973,7 @@ void R_DrawWaterSurfaces( void )
 
 		for( ; s; s = s->texturechain )
 		{
-			EmitWaterPolys( s, false, R_UploadRipples( t ));
+			EmitWaterPolys( s, false, R_UploadRipples( t ), gp_movevars->wateralpha );
 
 			if( Mod_HaveLightmappedWater( ))
 				R_RenderLightmapForSurface( s );
