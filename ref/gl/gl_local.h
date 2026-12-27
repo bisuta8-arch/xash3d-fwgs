@@ -508,6 +508,7 @@ void GL_SetupAttributes( int safegl );
 void GL_OnContextCreated( void );
 void GL_InitExtensions( void );
 void GL_ClearExtensions( void );
+void GL_WaterShaderReset( void );
 void GAME_EXPORT *GL_GetProcAddress( const char *name );
 int GL_LoadTexture( const char *name, const byte *buf, size_t size, int flags );
 qboolean VID_ScreenShot( const char *filename, int shot_type );
