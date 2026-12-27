@@ -2340,7 +2340,52 @@ typedef struct vbovertex_s
 #ifdef NO_TEXTURE_MATRIX
 	vec2_t dt_tc;
 #endif
+	// Per-surface basis for future GLSL normal mapping.
+	float normal[3];
+	float tangent[4]; // xyz direction, w handedness
 } vbovertex_t;
+
+/*
+===================
+R_BuildVBOSurfaceBasis
+
+Build a stable tangent basis from the BSP plane and texture vectors.
+===================
+*/
+static void R_BuildVBOSurfaceBasis( msurface_t *surf, float *normal, float *tangent )
+{
+	float s[3], bitangent[3];
+	float dot, length;
+
+	VectorCopy( surf->plane->normal, normal );
+	if( surf->flags & SURF_PLANEBACK )
+		VectorScale( normal, -1.0f, normal );
+
+	VectorCopy( surf->texinfo->vecs[0], s );
+	dot = DotProduct( s, normal );
+	VectorMA( s, -dot, normal, s );
+	length = VectorNormalize( s );
+
+	// Degenerate texture axes are unusual, but must not produce NaNs.
+	if( length < 0.0001f )
+	{
+		if( fabs( normal[0] ) < 0.9f )
+		{
+			s[0] = 1.0f; s[1] = 0.0f; s[2] = 0.0f;
+		}
+		else
+		{
+			s[0] = 0.0f; s[1] = 1.0f; s[2] = 0.0f;
+		}
+		dot = DotProduct( s, normal );
+		VectorMA( s, -dot, normal, s );
+		VectorNormalize( s );
+	}
+
+	VectorCopy( s, tangent );
+	CrossProduct( normal, s, bitangent );
+	tangent[3] = DotProduct( bitangent, surf->texinfo->vecs[1] ) < 0.0f ? -1.0f : 1.0f;
+}
 
 #ifndef UINT_INDEX
 typedef unsigned short vboindex_t;
@@ -2646,12 +2691,18 @@ void R_GenerateVBO( void )
 					len = 0;
 				}
 
+				// Build one tangent basis per planar BSP surface.
+				float surfaceNormal[3], surfaceTangent[4];
+				R_BuildVBOSurfaceBasis( surf, surfaceNormal, surfaceTangent );
+
 				// fill vbovertex_t
 				for( int l = 0; l < surf->polys->numverts; l++ )
 				{
 					float *v = surf->polys->verts[l];
 
 					VectorCopy( v, vbo->array[len + l].pos );
+					VectorCopy( surfaceNormal, vbo->array[len + l].normal );
+					Vector4Copy( surfaceTangent, vbo->array[len + l].tangent );
 					vbo->array[len + l].gl_tc[0] = v[3];
 					vbo->array[len + l].gl_tc[1] = v[4];
 					vbo->array[len + l].lm_tc[0] = v[5];
