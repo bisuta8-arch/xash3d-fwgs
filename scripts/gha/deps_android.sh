@@ -24,31 +24,31 @@ popd
 
 echo "Download all needed tools and NDK"
 yes | sdk/tools/bin/sdkmanager --licenses >/dev/null 2>&1 || true
-NDK_BUNDLE="ndk-bundle"
-if [[ "$ANDROID_NDK_VER" == "r10e" ]]; then
-    NDK_BUNDLE=""
-fi
-sdk/tools/bin/sdkmanager --install "build-tools;29.0.1" "platform-tools" "platforms;android-29" $NDK_BUNDLE
+sdk/tools/bin/sdkmanager --install "build-tools;29.0.1" "platform-tools" "platforms;android-29"
 
-if [[ "$ANDROID_NDK_VER" == "r10e" ]]; then
-    wget -q "https://dl.google.com/android/repository/android-ndk-r10e-linux-x86_64.zip" -O ndk.zip
-    unzip -q ndk.zip
-    mv android-ndk-r10e sdk/ndk-bundle
-fi
+# NDK r21e provides the unified LLVM toolchain and libc++ for supported ABIs.
+wget -q "https://dl.google.com/android/repository/android-ndk-r21e-linux-x86_64.zip" -O ndk.zip
+unzip -q ndk.zip
+mv android-ndk-r21e sdk/ndk-bundle
 
 echo "Download Xash3D FWGS Android source"
 git clone --depth 1 https://github.com/FWGS/xash3d-android-project -b waf android
-# Fix a malformed test in the upstream Android helper (POSIX sh).
-sed -i 's/if \[ "$TOOLCHAIN" = "host" || "$TOOLCHAIN" = "llvm" \]; then/if [ "$TOOLCHAIN" = "host" ] || [ "$TOOLCHAIN" = "llvm" ]; then/' android/compile.sh
-pushd android
 
-mv xash3d-fwgs xash3d-fwgs-sub
-ln -s "$GITHUB_WORKSPACE" xash3d-fwgs
+# Fix the upstream POSIX-sh test in compile.sh.
+python3 - <<'PY'
+from pathlib import Path
+p = Path("android/compile.sh")
+s = p.read_text()
+old = '\tif [ "$TOOLCHAIN" = "host" || "$TOOLCHAIN" = "llvm" ]; then'
+new = '\tif [ "$TOOLCHAIN" = "host" ] || [ "$TOOLCHAIN" = "llvm" ]; then'
+if old not in s:
+    raise SystemExit("Expected malformed TOOLCHAIN condition was not found")
+p.write_text(s.replace(old, new))
+PY
 
-mv hlsdk-xash3d hlsdk-xash3d-sub
-ln -s "$GITHUB_WORKSPACE/hlsdk" hlsdk-xash3d
-
-mv xash-extras xash-extras-sub
-ln -s "$GITHUB_WORKSPACE/xash-extras" xash-extras
-
-popd
+# The Android helper expects real directories, not symlinks.
+rm -rf android/xash3d-fwgs android/hlsdk-xash3d android/xash-extras
+mkdir -p android/xash3d-fwgs android/hlsdk-xash3d android/xash-extras
+rsync -a --delete --exclude='.git' --exclude='android' --exclude='sdk' --exclude='hlsdk' --exclude='xash-extras' --exclude='build*' "$GITHUB_WORKSPACE/" android/xash3d-fwgs/
+rsync -a --delete --exclude='.git' "$GITHUB_WORKSPACE/hlsdk/" android/hlsdk-xash3d/
+rsync -a --delete --exclude='.git' "$GITHUB_WORKSPACE/xash-extras/" android/xash-extras/
