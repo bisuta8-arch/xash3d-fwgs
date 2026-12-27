@@ -1766,6 +1766,7 @@ APIENTRY_LINKAGE void GL_FUNCTION( glTexImage2DMultisample )(GLenum target, GLsi
 #define pglCompressedTexSubImage2DARB glCompressedTexSubImage2DARB
 #define pglCompressedTexSubImage1DARB glCompressedTexSubImage1DARB
 #define pglDeleteObjectARB glDeleteObjectARB
+#define pglDeleteProgram glDeleteProgram
 #define pglGetHandleARB glGetHandleARB
 #define pglDetachObjectARB glDetachObjectARB
 #define pglCreateShaderObjectARB glCreateShaderObjectARB
