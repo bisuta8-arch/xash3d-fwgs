@@ -1113,13 +1113,13 @@ static qboolean GL_WaterShaderInit( void )
 	pglBindAttribLocationARB( program, 0, "aPosition" );
 	pglBindAttribLocationARB( program, 1, "aTexCoord" );
 	pglLinkProgramARB( program );
-	pglGetObjectParameterivARB( program, GL_OBJECT_LINK_STATUS_ARB, &linked );
+	pglGetProgramiv( program, GL_OBJECT_LINK_STATUS_ARB, &linked );
 	pglDeleteObjectARB( vertex );
 	pglDeleteObjectARB( fragment );
 
 	if( !linked )
 	{
-		pglDeleteObjectARB( program );
+		// GLES uses glDeleteProgram separately from glDeleteShader.
 		return false;
 	}
 
