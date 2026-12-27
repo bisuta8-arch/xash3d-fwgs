@@ -173,8 +173,8 @@ static studio_pbr_uniform_1i_t studioPBRUniform1i;
 static studio_pbr_uniform_1f_t studioPBRUniform1f;
 static GLuint studioPBRProgram;
 static GLint studioPBRAlbedoSampler=-1, studioPBRNormalSampler=-1;
-static GLint studioPBRRoughnessSampler=-1, studioPBRMetalnessSampler=-1, studioPBRAOSampler=-1;
-static GLint studioPBRHasNormal=-1, studioPBRHasRoughness=-1, studioPBRHasMetalness=-1, studioPBRHasAO=-1;
+static GLint studioPBRRoughnessSampler=-1, studioPBRMetalnessSampler=-1, studioPBRAOSampler=-1, studioPBRORMSampler=-1;
+static GLint studioPBRHasNormal=-1, studioPBRHasRoughness=-1, studioPBRHasMetalness=-1, studioPBRHasAO=-1, studioPBRHasORM=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
 
@@ -224,8 +224,8 @@ static qboolean R_StudioPBRInit( void )
 		"vViewNormal=normalize(gl_NormalMatrix*gl_Normal);vLighting=gl_Color;}\n";
 	static const GLcharARB fragmentSource[]=
 		"uniform sampler2D uAlbedo;uniform sampler2D uNormal;uniform sampler2D uRoughness;"
-		"uniform sampler2D uMetalness;uniform sampler2D uAO;"
-		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;"
+		"uniform sampler2D uMetalness;uniform sampler2D uAO;uniform sampler2D uORM;"
+		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;"
 		"void main(){vec4 a=texture2D(uAlbedo,vTexCoord);vec3 N=normalize(vViewNormal);"
 		"if(uHasNormal>0.5){vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);"
@@ -233,9 +233,9 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 T=normalize(dp1*du2.y-dp2*du1.y);T=normalize(T-N*dot(N,T));"
 		"float h=(du1.x*du2.y-du1.y*du2.x)<0.0?-1.0:1.0;vec3 B=normalize(cross(N,T))*h;"
 		"vec3 m=texture2D(uNormal,vTexCoord).xyz*2.0-1.0;N=normalize(mat3(T,B,N)*m);}"
-		"float r=mix(0.68,texture2D(uRoughness,vTexCoord).r,uHasRoughness);"
-		"float metal=texture2D(uMetalness,vTexCoord).r*uHasMetalness;"
-		"float ao=mix(1.0,texture2D(uAO,vTexCoord).r,uHasAO);"
+		"vec3 orm=texture2D(uORM,vTexCoord).rgb;float r=mix(0.68,texture2D(uRoughness,vTexCoord).r,uHasRoughness);r=mix(r,orm.g,uHasORM);"
+		"float metal=texture2D(uMetalness,vTexCoord).r*uHasMetalness;metal=mix(metal,orm.b,uHasORM);"
+		"float ao=mix(1.0,texture2D(uAO,vTexCoord).r,uHasAO);ao=mix(ao,orm.r,uHasORM);"
 		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);vec3 V=normalize(-vViewPosition);"
 		"float f=pow(1.0-max(dot(N,V),0.0),5.0);vec3 F0=mix(vec3(0.04),a.rgb,metal);"
 		"vec3 sheen=F0*f*(0.10+(1.0-r)*0.55);"
@@ -243,7 +243,7 @@ static qboolean R_StudioPBRInit( void )
 	GLuint vs,fs; GLint linked=GL_FALSE;
 	if(studioPBRTriedInit) return studioPBRProgram!=0;
 	studioPBRTriedInit=true;
-	if(!GL_Support(GL_SHADER_GLSL100_EXT)||GL_MaxTextureUnits()<5||!R_StudioPBRLoadAPI()) return false;
+	if(!GL_Support(GL_SHADER_GLSL100_EXT)||GL_MaxTextureUnits()<6||!R_StudioPBRLoadAPI()) return false;
 	vs=R_StudioPBRCompile(GL_VERTEX_SHADER_ARB,vertexSource); if(!vs) return false;
 	fs=R_StudioPBRCompile(GL_FRAGMENT_SHADER_ARB,fragmentSource);
 	if(!fs){studioPBRDeleteShader(vs);return false;}
@@ -258,48 +258,53 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRRoughnessSampler=studioPBRGetUniformLocation(studioPBRProgram,"uRoughness");
 	studioPBRMetalnessSampler=studioPBRGetUniformLocation(studioPBRProgram,"uMetalness");
 	studioPBRAOSampler=studioPBRGetUniformLocation(studioPBRProgram,"uAO");
+	studioPBRORMSampler=studioPBRGetUniformLocation(studioPBRProgram,"uORM");
 	studioPBRHasNormal=studioPBRGetUniformLocation(studioPBRProgram,"uHasNormal");
 	studioPBRHasRoughness=studioPBRGetUniformLocation(studioPBRProgram,"uHasRoughness");
 	studioPBRHasMetalness=studioPBRGetUniformLocation(studioPBRProgram,"uHasMetalness");
 	studioPBRHasAO=studioPBRGetUniformLocation(studioPBRProgram,"uHasAO");
+	studioPBRHasORM=studioPBRGetUniformLocation(studioPBRProgram,"uHasORM");
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&oldProgram);
 	studioPBRUseProgram(studioPBRProgram);
 	studioPBRUniform1i(studioPBRAlbedoSampler,0);studioPBRUniform1i(studioPBRNormalSampler,1);
 	studioPBRUniform1i(studioPBRRoughnessSampler,2);studioPBRUniform1i(studioPBRMetalnessSampler,3);
-	studioPBRUniform1i(studioPBRAOSampler,4);studioPBRUseProgram(oldProgram);
+	studioPBRUniform1i(studioPBRAOSampler,4);studioPBRUniform1i(studioPBRORMSampler,5);studioPBRUseProgram(oldProgram);
 	return true;
 }
 static qboolean R_StudioPBRBegin( int basetex )
 {
-	int n,r,m,ao;
+	int n,r,m,ao,orm;
 	if(!r_soulness_pbr.value||basetex<=0||!R_StudioPBRInit()) return false;
 	n=R_StudioGetPBRTexture(basetex,STUDIO_PBR_NORMAL);
 	r=R_StudioGetPBRTexture(basetex,STUDIO_PBR_ROUGHNESS);
 	m=R_StudioGetPBRTexture(basetex,STUDIO_PBR_METALNESS);
 	ao=R_StudioGetPBRTexture(basetex,STUDIO_PBR_AO);
-	if(!n&&!r&&!m&&!ao) return false;
+	orm=R_StudioGetPBRTexture(basetex,STUDIO_PBR_ORM);
+	if(!n&&!r&&!m&&!ao&&!orm) return false;
 	GL_Bind(1,n?n:tr.whiteTexture);GL_Bind(2,r?r:tr.whiteTexture);
 	GL_Bind(3,m?m:tr.whiteTexture);GL_Bind(4,ao?ao:tr.whiteTexture);
+	GL_Bind(5,orm?orm:tr.whiteTexture);
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&studioPBROldProgram);
 	studioPBRUseProgram(studioPBRProgram);
 	studioPBRUniform1f(studioPBRHasNormal,n?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasRoughness,r?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasMetalness,m?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasAO,ao?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRHasORM,orm?1.0f:0.0f);
 	GL_SelectTexture(0);
 	return true;
 }
 static void R_StudioPBREnd( void )
 {
 	studioPBRUseProgram(studioPBROldProgram);
-	GL_SelectTexture(4);GL_CleanUpTextureUnits(1);
+	GL_SelectTexture(5);GL_CleanUpTextureUnits(1);
 }
 void R_StudioPBRShutdown( void )
 {
 	if(studioPBRProgram&&studioPBRDeleteProgram) studioPBRDeleteProgram(studioPBRProgram);
 	studioPBRProgram=0;studioPBRAlbedoSampler=studioPBRNormalSampler=-1;
 	studioPBRRoughnessSampler=studioPBRMetalnessSampler=studioPBRAOSampler=-1;
-	studioPBRHasNormal=studioPBRHasRoughness=studioPBRHasMetalness=studioPBRHasAO=-1;
+	studioPBRHasNormal=studioPBRHasRoughness=studioPBRHasMetalness=studioPBRHasAO=studioPBRHasORM=-1;
 	studioPBRAPIReady=false;studioPBRTriedInit=false;
 }
 static int R_StudioPBRBaseTexture( int index )
