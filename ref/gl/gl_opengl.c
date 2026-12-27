@@ -635,6 +635,10 @@ void GAME_EXPORT *GL_GetProcAddress( const char *name )
 #if XASH_PS4
 	// OpenGL is implemented by the renderer itself, the engine only has the device
 	return GNM_ShimGetProcAddress( name );
+#elif XASH_GL4ES
+	// GL4ES may be statically linked and its entry points are not visible to
+	// the platform GLES resolver supplied by the engine.
+	return gl4es_GetProcAddress( name );
 #else
 	return gEngfuncs.GL_GetProcAddress( name );
 #endif
