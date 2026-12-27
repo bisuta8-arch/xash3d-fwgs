@@ -377,10 +377,9 @@ void GL_BindScreenTarget( void )
 
 		if( GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
 		{
-			GLbitfield mask = GL_COLOR_BUFFER_BIT;
+			GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, GL_COLOR_BUFFER_BIT, filter );
 			if( r_soulness.value && GL_Support( GL_DEPTH_TEXTURE ))
-				mask |= GL_DEPTH_BUFFER_BIT;
-			GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, mask, filter );
+				GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, GL_DEPTH_BUFFER_BIT, GL_NEAREST );
 		}
 		else
 		{
