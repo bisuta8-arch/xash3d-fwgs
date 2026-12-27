@@ -78,7 +78,7 @@ static qboolean GL_FakeRTXInit( void )
 		" gl_FragColor = vec4(center * (1.0 - occlusion), 1.0);\n"
 		"}\n";
 	GLhandleARB vertex, fragment;
-	GLint linked = 0;
+	GLuint linked = 0;
 
 	if( fake_rtx_program )
 		return true;
@@ -110,7 +110,7 @@ static qboolean GL_FakeRTXInit( void )
 	pglBindAttribLocationARB( fake_rtx_program, 0, "aPosition" );
 	pglBindAttribLocationARB( fake_rtx_program, 1, "aTexCoord" );
 	pglLinkProgramARB( fake_rtx_program );
-	pglGetProgramiv( fake_rtx_program, GL_LINK_STATUS, &linked );
+	pglGetProgramiv( fake_rtx_program, GL_OBJECT_LINK_STATUS_ARB, &linked );
 	pglDeleteObjectARB( vertex );
 	pglDeleteObjectARB( fragment );
 
