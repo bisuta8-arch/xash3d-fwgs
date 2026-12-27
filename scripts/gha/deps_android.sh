@@ -8,6 +8,8 @@ sudo apt-get install -y clang-12 lld-12 llvm-12 llvm-12-tools p7zip-full wget un
 # Keep the compiler/linker versions expected by build_android.sh.
 sudo ln -sf /usr/bin/lld-12 /usr/local/bin/lld
 sudo ln -sf /usr/bin/ld.lld-12 /usr/local/bin/ld.lld
+sudo ln -sf /usr/bin/llvm-ar-12 /usr/local/bin/llvm-ar
+sudo ln -sf /usr/bin/llvm-ranlib-12 /usr/local/bin/llvm-ranlib
 
 echo "Download HLSDK"
 cd "$GITHUB_WORKSPACE"
@@ -36,6 +38,8 @@ fi
 
 echo "Download Xash3D FWGS Android source"
 git clone --depth 1 https://github.com/FWGS/xash3d-android-project -b waf android
+# Fix a malformed test in the upstream Android helper (POSIX sh).
+sed -i 's/if \[ "$TOOLCHAIN" = "host" || "$TOOLCHAIN" = "llvm" \]; then/if [ "$TOOLCHAIN" = "host" ] || [ "$TOOLCHAIN" = "llvm" ]; then/' android/compile.sh
 pushd android
 
 mv xash3d-fwgs xash3d-fwgs-sub
