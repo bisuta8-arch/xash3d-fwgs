@@ -386,6 +386,19 @@ gl_texture_t *R_GetTexture( unsigned int texnum );
 #define GL_LoadTextureInternal( name, pic, flags ) GL_LoadTextureFromBuffer( name, pic, flags, false )
 #define GL_UpdateTextureInternal( name, pic, flags ) GL_LoadTextureFromBuffer( name, pic, flags, true )
 int GL_LoadTexture( const char *name, const byte *buf, size_t size, int flags );
+enum
+{
+	STUDIO_PBR_AO,
+	STUDIO_PBR_NORMAL,
+	STUDIO_PBR_ROUGHNESS,
+	STUDIO_PBR_SPECULAR,
+	STUDIO_PBR_GLOSSINESS,
+	STUDIO_PBR_METALNESS,
+	STUDIO_PBR_EMISSIVE,
+	STUDIO_PBR_ORM,
+	STUDIO_PBR_MAP_COUNT
+};
+int R_StudioGetPBRTexture( int basetex, int map );
 int GL_LoadTextureArray( const char **names, int flags );
 int GL_LoadTextureFromBuffer( const char *name, rgbdata_t *pic, texFlags_t flags, qboolean update );
 int GL_CreateTexture( const char *name, int width, int height, const void *buffer, texFlags_t flags );
