@@ -373,8 +373,8 @@ void GL_CheckRenderTargets( void )
 	int width, height;
 	float scale = bound( 0.1f, r_scene_scale.value, 8.0f );
 	qboolean wanted = scale != 1.0f;
-#if XASH_GL4ES
-	wanted = wanted || r_fake_rtx.value != 0.0f;
+#if XASH_GL4ES && !XASH_GL_STATIC
+	wanted = wanted || ( r_fake_rtx.value != 0.0f && GL_Support( GL_SHADER_OBJECTS_EXT ));
 #endif
 
 	GL_GetWindowSize( &width, &height );
@@ -392,7 +392,7 @@ void GL_CheckRenderTargets( void )
 		tr.targets.failed = false;
 
 		if( wanted && !GL_Support( GL_FRAMEBUFFER_OBJECT_EXT ))
-			gEngfuncs.Con_Printf( S_WARN "r_scene_scale requires framebuffer objects, which are not supported\n" );
+			gEngfuncs.Con_Printf( S_WARN "r_scene_scale or r_fake_rtx requires framebuffer objects, which are not supported\n" );
 	}
 
 	if( !wanted || !GL_Support( GL_FRAMEBUFFER_OBJECT_EXT ))
