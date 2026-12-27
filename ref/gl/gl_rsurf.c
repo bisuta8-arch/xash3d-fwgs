@@ -21,6 +21,9 @@ GNU General Public License for more details.
 #ifndef GL_FRONT_FACE
 #define GL_FRONT_FACE 0x0B46
 #endif
+#ifndef GL_CURRENT_PROGRAM
+#define GL_CURRENT_PROGRAM 0x8B8D
+#endif
 
 #define TURBSCALE		( 256.0f / ( M_PI2 ))
 
@@ -1163,11 +1166,31 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	GLfloat projectionArray[16], modelViewArray[16];
 	GLint oldFrontFace = GL_CCW;
 	GLint oldArrayBuffer = 0;
+	GLint oldProgram = 0;
+	int baseTexture = glState.currentTexturesIndex[0];
+	int oldUnit1Texture = glState.currentTexturesIndex[1];
+	GLuint oldUnit1Target = glState.currentTextureTargets[1];
 	qboolean hasVBO = GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT );
 	qboolean fogEnabled = glState.isFogEnabled;
 
-	if( !r_watershader.value || glConfig.context != CONTEXT_TYPE_GLES_2_X || !GL_WaterShaderInit() )
+	if( !r_watershader.value || glConfig.context != CONTEXT_TYPE_GLES_2_X )
 		return false;
+
+	if( !GL_WaterShaderInit() )
+	{
+		// Loading the auxiliary image may have changed the unit-0 binding.
+		GL_Bind( 0, baseTexture );
+		GL_SelectTexture( 1 );
+		if( oldUnit1Target != GL_NONE )
+			GL_Bind( 1, oldUnit1Texture );
+		else GL_EnableTextureUnit( 1, false );
+		GL_SelectTexture( 0 );
+		return false;
+	}
+
+	// GL_LoadTexture may have uploaded the pattern on unit 0.
+	GL_Bind( 0, baseTexture );
+	pglGetIntegerv( GL_CURRENT_PROGRAM, &oldProgram );
 
 	Matrix4x4_Copy( modelView, RI.modelviewMatrix );
 	GL_WaterShaderMatrixToArray( RI.projectionMatrix, projectionArray );
@@ -1223,10 +1246,12 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	pglDisableVertexAttribArrayARB( 1 );
 	if( hasVBO )
 		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, oldArrayBuffer );
-	pglUseProgramObjectARB( 0 );
+	pglUseProgramObjectARB( oldProgram );
 
 	GL_SelectTexture( 1 );
-	GL_Bind( 1, 0 );
+	if( oldUnit1Target != GL_NONE )
+		GL_Bind( 1, oldUnit1Texture );
+	else GL_EnableTextureUnit( 1, false );
 	GL_SelectTexture( 0 );
 
 	return true;
