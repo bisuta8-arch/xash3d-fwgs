@@ -243,7 +243,7 @@ void GL_CheckRenderTargets( void )
 
 	rt_flags_t scene_flags = RT_COLOR_TEXTURE;
 
-	if( !samples )
+	if( !samples || ( r_soulness.value && GL_Support( GL_DEPTH_TEXTURE )))
 		SetBits( scene_flags, RT_DEPTH );
 
 	if( !GL_CreateRenderTarget( &tr.targets.scene, "*fbo_scene", scene_width, scene_height, 0, scene_flags )
@@ -306,11 +306,11 @@ static void GL_DrawTargetQuad( const gl_rendertarget_t *rt, int x, int y, int wi
 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
 }
 
-static void GL_BlitTarget( const gl_rendertarget_t *src, GLuint dst_fbo, int dst_x, int dst_y, int dst_width, int dst_height, GLenum filter )
+static void GL_BlitTarget( const gl_rendertarget_t *src, GLuint dst_fbo, int dst_x, int dst_y, int dst_width, int dst_height, GLbitfield mask, GLenum filter )
 {
 	pglBindFramebuffer( GL_READ_FRAMEBUFFER, src->fbo );
 	pglBindFramebuffer( GL_DRAW_FRAMEBUFFER, dst_fbo );
-	pglBlitFramebuffer( 0, 0, src->width, src->height, dst_x, dst_y, dst_x + dst_width, dst_y + dst_height, GL_COLOR_BUFFER_BIT, filter );
+	pglBlitFramebuffer( 0, 0, src->width, src->height, dst_x, dst_y, dst_x + dst_width, dst_y + dst_height, mask, filter );
 }
 
 /*
@@ -368,11 +368,19 @@ void GL_BindScreenTarget( void )
 		GLint filter = gl_fbo_nearest.value ? GL_NEAREST : GL_LINEAR;
 
 		if( tr.targets.msaa.fbo )
-			GL_BlitTarget( &tr.targets.msaa, tr.targets.scene.fbo, 0, 0, tr.targets.scene.width, tr.targets.scene.height, GL_NEAREST );
+		{
+			GLbitfield mask = GL_COLOR_BUFFER_BIT;
+			if( r_soulness.value && GL_Support( GL_DEPTH_TEXTURE ))
+				mask |= GL_DEPTH_BUFFER_BIT;
+			GL_BlitTarget( &tr.targets.msaa, tr.targets.scene.fbo, 0, 0, tr.targets.scene.width, tr.targets.scene.height, mask, GL_NEAREST );
+		}
 
 		if( GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
 		{
-			GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, filter );
+			GLbitfield mask = GL_COLOR_BUFFER_BIT;
+			if( r_soulness.value && GL_Support( GL_DEPTH_TEXTURE ))
+				mask |= GL_DEPTH_BUFFER_BIT;
+			GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, mask, filter );
 		}
 		else
 		{
