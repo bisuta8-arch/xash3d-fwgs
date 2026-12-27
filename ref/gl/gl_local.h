@@ -816,6 +816,10 @@ extern convar_t r_ripple_updatetime;
 extern convar_t r_ripple_spawntime;
 extern convar_t r_large_lightmaps;
 extern convar_t r_scene_scale;
+#if XASH_GL4ES
+extern convar_t r_fake_rtx;
+void GL_FakeRTXShutdown( void );
+#endif
 
 //
 // engine shared convars
