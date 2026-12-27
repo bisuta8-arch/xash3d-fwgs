@@ -71,9 +71,14 @@ jobs:
     - name: Build engine
       run: bash scripts/gha/build_${{ matrix.targetos }}.sh
 
-    - name: Upload engine (android)
+    - name: Upload Android APK artifact
       if: matrix.targetos == 'android'
-      run: bash scripts/continious_upload.sh xashdroid-${{ matrix.targetarch }}.apk
+      uses: actions/upload-artifact@v4
+      with:
+        name: xashdroid-${{ matrix.targetarch }}
+        path: xashdroid-${{ matrix.targetarch }}.apk
+        if-no-files-found: error
+        retention-days: 14
     - name: Upload engine (motomagx)
       if: matrix.targetos == 'motomagx'
       run: bash scripts/continious_upload.sh xash3d-fwgs-magx.7z
