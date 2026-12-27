@@ -393,6 +393,7 @@ Commented out lines left there intentionally to prevent usage on core/gles
 static const dllfunc_t shaderobjectsfuncs_gles[] =
 {
 { "glDeleteShader"             , (void **)&pglDeleteObjectARB },
+{ "glDeleteProgram"            , (void **)&pglDeleteProgram },
 //{ "glGetHandleARB"           , (void **)&pglGetHandleARB },
 { "glDetachShader"             , (void **)&pglDetachObjectARB },
 { "glCreateShader"             , (void **)&pglCreateShaderObjectARB },
