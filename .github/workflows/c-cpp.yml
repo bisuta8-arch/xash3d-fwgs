@@ -60,6 +60,14 @@ jobs:
     - name: Install dependencies
       run: bash scripts/gha/deps_${{ matrix.targetos }}.sh
 
+    # Android Build Tools 36 (D8) require Java 11; keep Java 8 only for legacy sdkmanager.
+    - name: Set up Java 11 for Android D8
+      if: matrix.targetos == 'android'
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '11'
+
     - name: Build engine
       run: bash scripts/gha/build_${{ matrix.targetos }}.sh
 
