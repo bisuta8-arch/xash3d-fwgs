@@ -1122,7 +1122,7 @@ static qboolean GL_WaterShaderInit( void )
 
 	if( !linked )
 	{
-		// GLES uses glDeleteProgram separately from glDeleteShader.
+		pglDeleteProgram( program );
 		return false;
 	}
 
@@ -1146,6 +1146,8 @@ static qboolean GL_WaterShaderInit( void )
 void GL_WaterShaderReset( void )
 {
 #if !XASH_GL_STATIC
+	if( r_waterShaderProgram )
+		pglDeleteProgram( r_waterShaderProgram );
 	r_waterShaderProgram = 0;
 	r_waterShaderTexture = 0;
 	r_waterShaderAttempted = false;
