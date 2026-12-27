@@ -243,7 +243,7 @@ void GL_SoulnessApply( void )
 	GLint viewport[4], oldProgram, oldActiveTexture, oldTexture, oldDepthTextureBinding, oldArrayBuffer;
 	GLfloat hasDepth = 0.0f;
 	GLint oldDepthMask;
-	GLenum glError;
+	GLenum glError, depthError;
 	GLboolean depthTest, blend, cull, scissor;
 
 	if( !r_soulness.value || !GL_SoulnessInit() )
@@ -307,19 +307,22 @@ void GL_SoulnessApply( void )
 		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
 		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+		depthError = GL_NO_ERROR;
 		if( soulDepthTextureWidth != viewport[2] || soulDepthTextureHeight != viewport[3] )
 		{
 			pglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, viewport[2], viewport[3], 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL );
-			if( pglGetError() == GL_NO_ERROR )
+			depthError = pglGetError();
+			if( depthError == GL_NO_ERROR )
 			{
 				soulDepthTextureWidth = viewport[2];
 				soulDepthTextureHeight = viewport[3];
 			}
 		}
-		if( soulDepthTextureWidth == viewport[2] && soulDepthTextureHeight == viewport[3] && pglGetError() == GL_NO_ERROR )
+		if( depthError == GL_NO_ERROR && soulDepthTextureWidth == viewport[2] && soulDepthTextureHeight == viewport[3] )
 		{
 			pglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], viewport[2], viewport[3] );
-			if( pglGetError() == GL_NO_ERROR )
+			depthError = pglGetError();
+			if( depthError == GL_NO_ERROR )
 				hasDepth = 1.0f;
 		}
 	}
