@@ -1140,6 +1140,15 @@ static qboolean GL_WaterShaderInit( void )
 	return true;
 }
 
+void GL_WaterShaderReset( void )
+{
+#if !XASH_GL_STATIC
+	r_waterShaderProgram = 0;
+	r_waterShaderTexture = 0;
+	r_waterShaderAttempted = false;
+#endif
+}
+
 /*
 =================
 GL_WaterShaderDraw
