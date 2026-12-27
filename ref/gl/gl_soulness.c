@@ -74,9 +74,6 @@ static GLint soulHasDepthUniform = -1;
 static GLint soulBloomUniform = -1;
 static GLint soulSSRUniform = -1;
 static GLint soulSunShaftsUniform = -1;
-	soulShadowsUniform = -1;
-	soulShadowStrengthUniform = -1;
-	soulShadowSoftnessUniform = -1;
 static GLint soulShadowsUniform = -1;
 static GLint soulShadowStrengthUniform = -1;
 static GLint soulShadowSoftnessUniform = -1;
@@ -543,6 +540,9 @@ void GL_SoulnessShutdown( void )
 	soulBloomUniform = -1;
 	soulSSRUniform = -1;
 	soulSunShaftsUniform = -1;
+	soulShadowsUniform = -1;
+	soulShadowStrengthUniform = -1;
+	soulShadowSoftnessUniform = -1;
 	soulAPIReady = false;
 	soulTriedInit = false;
 }
