@@ -1027,7 +1027,7 @@ static qboolean GL_WaterShaderInit( void )
 		"varying float vEyeDepth;\n"
 		"void main() {\n"
 		" vec3 pos = aPosition;\n"
-		" float w1 = sin(uTime * 3.9269908 + pos.y + pos.x) * 8.0 + 8.0;\n"
+		" float w1 = sin(uTime * 3.9269908 + (pos.y + pos.x) * 0.02454369) * 8.0 + 8.0;\n"
 		" float w2 = (sin(pos.x * 5.0 * 0.02454369 + uTime * 4.196971 - pos.y * 0.02454369) * 8.0 + 8.0) * 0.8;\n"
 		" pos.z += (w1 + w2) * uWaveHeight;\n"
 		" vec2 uv = aTexCoord;\n"
@@ -1145,6 +1145,7 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	matrix4x4 modelView;
 	GLfloat projectionArray[16], modelViewArray[16];
 	GLint oldFrontFace = GL_CCW;
+	GLint oldArrayBuffer = 0;
 	qboolean fogEnabled = glState.isFogEnabled;
 
 	if( !r_watershader.value || glConfig.context != CONTEXT_TYPE_GLES || !GL_WaterShaderInit() )
@@ -1172,6 +1173,10 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	GL_Bind( 1, r_waterShaderTexture );
 	GL_SelectTexture( 0 );
 
+	// Client-side glpoly2_t arrays must not be interpreted as VBO offsets.
+	pglGetIntegerv( GL_ARRAY_BUFFER_BINDING_ARB, &oldArrayBuffer );
+	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
+
 	pglEnableVertexAttribArrayARB( 0 );
 	pglEnableVertexAttribArrayARB( 1 );
 	pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, VERTEXSIZE * sizeof( float ), warp->polys->verts[0] );
@@ -1195,6 +1200,7 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 
 	pglDisableVertexAttribArrayARB( 0 );
 	pglDisableVertexAttribArrayARB( 1 );
+	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, oldArrayBuffer );
 	pglUseProgramObjectARB( 0 );
 
 	GL_SelectTexture( 1 );
