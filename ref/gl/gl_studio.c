@@ -213,6 +213,7 @@ static GLuint R_StudioPBRCompile( GLenum type, const GLcharARB *source )
 }
 static qboolean R_StudioPBRInit( void )
 {
+	GLint oldProgram = 0;
 	static const GLcharARB vertexSource[]=
 		"varying vec2 vTexCoord;\n"
 		"varying vec3 vViewPosition;\n"
@@ -261,10 +262,11 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRHasRoughness=studioPBRGetUniformLocation(studioPBRProgram,"uHasRoughness");
 	studioPBRHasMetalness=studioPBRGetUniformLocation(studioPBRProgram,"uHasMetalness");
 	studioPBRHasAO=studioPBRGetUniformLocation(studioPBRProgram,"uHasAO");
+	pglGetIntegerv(GL_CURRENT_PROGRAM,&oldProgram);
 	studioPBRUseProgram(studioPBRProgram);
 	studioPBRUniform1i(studioPBRAlbedoSampler,0);studioPBRUniform1i(studioPBRNormalSampler,1);
 	studioPBRUniform1i(studioPBRRoughnessSampler,2);studioPBRUniform1i(studioPBRMetalnessSampler,3);
-	studioPBRUniform1i(studioPBRAOSampler,4);studioPBRUseProgram(0);
+	studioPBRUniform1i(studioPBRAOSampler,4);studioPBRUseProgram(oldProgram);
 	return true;
 }
 static qboolean R_StudioPBRBegin( int basetex )
@@ -2311,7 +2313,7 @@ static void R_StudioDrawPoints( void )
 		R_StudioSetupSkin( m_pStudioHeader, pskinref[pmesh->skinref] );
 
 		qboolean pbrActive = false;
-		if( !r_lightmap->value && R_ModelOpaque( RI.currententity->curstate.rendermode )
+		if( !r_lightmap->value && !pglIsEnabled( GL_FOG ) && R_ModelOpaque( RI.currententity->curstate.rendermode )
 			&& RI.currententity->curstate.renderfx != kRenderFxGlowShell
 			&& !FBitSet( g_nFaceFlags, STUDIO_NF_CHROME|STUDIO_NF_MASKED|STUDIO_NF_ADDITIVE ))
 			pbrActive = R_StudioPBRBegin( R_StudioPBRBaseTexture( pskinref[pmesh->skinref] ));
