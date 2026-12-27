@@ -132,6 +132,7 @@ void R_Set2DMode( qboolean enable )
 			return;
 
 		GL_BindScreenTarget();
+		GL_SoulnessApply();
 
 		matrix4x4 projection_matrix;
 
