@@ -424,6 +424,7 @@ static const dllfunc_t shaderobjectsfuncs_gles[] =
 { "glUniformMatrix4fv"         , (void **)&pglUniformMatrix4fvARB },
 //{ "glGetShaderfv"            , (void **)&pglGetObjectParameterfvARB }, // missing in ES2?
 { "glGetShaderiv"              , (void **)&pglGetObjectParameterivARB },
+{ "glGetProgramiv"             , (void **)&pglGetProgramiv },
 { "glGetShaderInfoLog"         , (void **)&pglGetInfoLogARB },
 //{ "glGetAttachedObjects"     , (void **)&pglGetAttachedObjectsARB }, // missing in ES2?
 { "glGetUniformLocation"       , (void **)&pglGetUniformLocationARB },
