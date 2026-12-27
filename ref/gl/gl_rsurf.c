@@ -1166,7 +1166,7 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	qboolean hasVBO = GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT );
 	qboolean fogEnabled = glState.isFogEnabled;
 
-	if( !r_watershader.value || glConfig.context != CONTEXT_TYPE_GLES || !GL_WaterShaderInit() )
+	if( !r_watershader.value || glConfig.context != CONTEXT_TYPE_GLES_2_X || !GL_WaterShaderInit() )
 		return false;
 
 	Matrix4x4_Copy( modelView, RI.modelviewMatrix );
