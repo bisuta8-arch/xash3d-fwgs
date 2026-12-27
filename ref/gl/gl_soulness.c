@@ -62,6 +62,8 @@ static GLuint soulTexture;
 static GLuint soulDepthTexture;
 static int soulTextureWidth;
 static int soulTextureHeight;
+static int soulDepthTextureWidth;
+static int soulDepthTextureHeight;
 static qboolean soulCopyErrorReported;
 static qboolean soulDrawErrorReported;
 static GLint soulSceneSampler = -1;
@@ -305,9 +307,16 @@ void GL_SoulnessApply( void )
 		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
 		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
-		if( soulTextureWidth != viewport[2] || soulTextureHeight != viewport[3] )
+		if( soulDepthTextureWidth != viewport[2] || soulDepthTextureHeight != viewport[3] )
+		{
 			pglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, viewport[2], viewport[3], 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL );
-		if( pglGetError() == GL_NO_ERROR )
+			if( pglGetError() == GL_NO_ERROR )
+			{
+				soulDepthTextureWidth = viewport[2];
+				soulDepthTextureHeight = viewport[3];
+			}
+		}
+		if( soulDepthTextureWidth == viewport[2] && soulDepthTextureHeight == viewport[3] && pglGetError() == GL_NO_ERROR )
 		{
 			pglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], viewport[2], viewport[3] );
 			if( pglGetError() == GL_NO_ERROR )
@@ -391,6 +400,8 @@ void GL_SoulnessShutdown( void )
 	soulDepthTexture = 0;
 	soulTextureWidth = 0;
 	soulTextureHeight = 0;
+	soulDepthTextureWidth = 0;
+	soulDepthTextureHeight = 0;
 	soulCopyErrorReported = false;
 	soulDrawErrorReported = false;
 	soulSceneSampler = -1;
