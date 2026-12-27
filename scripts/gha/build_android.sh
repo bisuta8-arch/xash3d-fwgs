@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 export ANDROID_SDK_HOME=$GITHUB_WORKSPACE/sdk
 export ANDROID_NDK_HOME=$ANDROID_SDK_HOME/ndk-bundle
@@ -17,6 +18,11 @@ export API=21
 export TOOLCHAIN=llvm
 # Use the target compiler and binutils supplied by the Android NDK.
 sh compile.sh release
+
+if [[ ! -f xashdroid.apk ]]; then
+	echo "Android build completed without producing xashdroid.apk; see the compile.sh/Waf errors above." >&2
+	exit 1
+fi
 
 if [[ "$GH_CPU_ARCH" == "64" ]]; then
 	mv xashdroid.apk ../xashdroid-64.apk
