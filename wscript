@@ -216,6 +216,11 @@ def configure(conf):
 		'-fnonconst-initializers' # owcc
 	]
 
+	# Android NDK r20b ships an older Clang; avoid GCC-only warning switches there.
+	if conf.env.DEST_OS == 'android':
+		compiler_optional_flags = []
+		c_compiler_optional_flags = []
+
 	cflags, linkflags = conf.get_optimization_flags()
 
 	# And here C++ flags starts to be treated separately
@@ -254,6 +259,7 @@ def configure(conf):
 
 		if not conf.env.LIB_M: # HACK: already added in xcompile!
 			conf.check_cc(lib='m')
+
 	else:
 		# Common Win32 libraries
 		# Don't check them more than once, to save time
