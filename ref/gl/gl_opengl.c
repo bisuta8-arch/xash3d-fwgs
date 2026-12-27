@@ -847,6 +847,16 @@ static void GL_InitExtensionsGLES( void )
 			if( GL_CheckExtension( "GL_EXT_texture_lod_bias", NULL, 0, "gl_texture_mipmap_biasing", extid, 0 ))
 				pglGetFloatv( GL_MAX_TEXTURE_LOD_BIAS_EXT, &glConfig.max_texture_lod_bias );
 			break;
+		case GL_SHADER_GLSL100_EXT:
+			// GLSL ES 1.00 is part of the GLES 2.0 core.
+			if( glConfig.version_major >= 2 )
+			{
+				GL_SetExtension( extid, true );
+				pglGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS_ARB, &glConfig.max_teximage_units );
+				pglGetIntegerv( GL_MAX_VERTEX_ATTRIBS_ARB, &glConfig.max_vertex_attribs );
+			}
+			else GL_SetExtension( extid, false );
+			break;
 		case GL_ARB_TEXTURE_NPOT_EXT:
 			// according to spec, GLES3.0 made NPOT required
 			// thanks lewa_j for advice
@@ -908,7 +918,6 @@ static void GL_InitExtensionsGLES( void )
 				GL_SetExtension( extid, false );
 			break;
 		// case GL_TEXTURE_COMPRESSION_EXT: NOPE
-		// case GL_SHADER_GLSL100_EXT: NOPE
 		// case GL_TEXTURE_2D_RECT_EXT: NOPE
 		// case GL_TEXTURE_ARRAY_EXT: NOPE
 		// case GL_TEXTURE_3D_EXT: NOPE
