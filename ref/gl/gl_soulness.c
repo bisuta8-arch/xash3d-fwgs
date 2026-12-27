@@ -242,7 +242,7 @@ static qboolean GL_SoulnessInit( void )
 		"   }\n"
 		"   float edgeMask = smoothstep(0.00015, 0.008, edge);\n"
 		"   float distanceFade = 1.0 - smoothstep(maxDistance * 0.75, maxDistance, hitDistance);\n"
-		"   float reflectionStrength = clamp(uSSR, 0.0, 1.0) * 0.48;\n"
+		"   float reflectionStrength = clamp(uSSR, 0.0, 1.0) * 0.54;\n"
 		"   reflection = texture2D(uScene, hitUV).rgb * edgeMask * hitConfidence * distanceFade * reflectionStrength;\n"
 		"  }\n"
 		" }\n"
