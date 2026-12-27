@@ -1609,10 +1609,13 @@ static void APIENTRY GL4ES_GetMainFBSize( int *width, int *height )
 
 static void * APIENTRY GL4ES_GetProcAddress( const char *name )
 {
-	if( !Q_strcmp(name, "glShadeModel") )
+	if( !Q_strcmp( name, "glShadeModel" ) )
 		// combined gles/gles2/gl implementation exports this, but it is invalid
 		return NULL;
-	return gEngfuncs.GL_GetProcAddress( name );
+
+	// Resolve through GL4ES itself. The engine's resolver only knows about the
+	// platform GLES library and cannot see GL4ES' statically linked entry points.
+	return gl4es_GetProcAddress( name );
 }
 #endif // XASH_GL4ES
 
