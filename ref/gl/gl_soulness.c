@@ -278,7 +278,7 @@ void GL_SoulnessApply( void )
 	{
 		if( !soulCopyErrorReported )
 		{
-			gEngfuncs.Con_Printf( S_ERROR "Soulness: framebuffer copy failed (OpenGL error 0x%04X); effect skipped.\\n", glError );
+			gEngfuncs.Con_Printf( S_ERROR "Soulness: framebuffer copy failed (OpenGL error 0x%04X); effect skipped.\n", glError );
 			soulCopyErrorReported = true;
 		}
 		pglBindTexture( GL_TEXTURE_2D, oldTexture );
@@ -306,7 +306,7 @@ void GL_SoulnessApply( void )
 	glError = pglGetError();
 	if( glError != GL_NO_ERROR && !soulDrawErrorReported )
 	{
-		gEngfuncs.Con_Printf( S_ERROR "Soulness: fullscreen pass failed (OpenGL error 0x%04X).\\n", glError );
+		gEngfuncs.Con_Printf( S_ERROR "Soulness: fullscreen pass failed (OpenGL error 0x%04X).\n", glError );
 		soulDrawErrorReported = true;
 	}
 	soulDisableVertexAttribArray( 0 );
