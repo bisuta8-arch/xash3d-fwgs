@@ -739,6 +739,7 @@ extern cvar_t	*r_norefresh;
 extern cvar_t	*r_lighting_extended;
 extern cvar_t	*r_lighting_modulate;
 extern cvar_t	*r_lighting_ambient;
+extern cvar_t	*r_fake_rtx;
 extern cvar_t	*r_studio_lambert;
 extern cvar_t	*r_detailtextures;
 extern cvar_t	*r_drawentities;

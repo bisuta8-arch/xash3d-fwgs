@@ -28,6 +28,7 @@ cvar_t	*r_norefresh;
 cvar_t	*r_lighting_extended;
 cvar_t	*r_lighting_modulate;
 cvar_t	*r_lighting_ambient;
+cvar_t	*r_fake_rtx;
 cvar_t	*r_detailtextures;
 cvar_t	*r_drawentities;
 cvar_t	*r_adjust_fov;
@@ -836,6 +837,7 @@ void GL_InitCommands( void )
 	r_lighting_extended = gEngfuncs.Cvar_Get( "r_lighting_extended", "1", FCVAR_ARCHIVE, "allow to get lighting from world and bmodels" );
 	r_lighting_modulate = gEngfuncs.Cvar_Get( "r_lighting_modulate", "0.6", FCVAR_ARCHIVE, "lightstyles modulate scale" );
 	r_lighting_ambient = gEngfuncs.Cvar_Get( "r_lighting_ambient", "0.3", FCVAR_ARCHIVE, "map ambient lighting scale" );
+	r_fake_rtx = gEngfuncs.Cvar_Get( "r_fake_rtx", "0", FCVAR_ARCHIVE, "enable Fake RTX GLSL ES 1.00 effects" );
 	r_novis = gEngfuncs.Cvar_Get( "r_novis", "0", 0, "ignore vis information (perfomance test)" );
 	r_nocull = gEngfuncs.Cvar_Get( "r_nocull", "0", 0, "ignore frustrum culling (perfomance test)" );
 	r_detailtextures = gEngfuncs.Cvar_Get( "r_detailtextures", "1", FCVAR_ARCHIVE, "enable detail textures support" );
