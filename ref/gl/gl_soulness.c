@@ -74,6 +74,12 @@ static GLint soulHasDepthUniform = -1;
 static GLint soulBloomUniform = -1;
 static GLint soulSSRUniform = -1;
 static GLint soulSunShaftsUniform = -1;
+	soulShadowsUniform = -1;
+	soulShadowStrengthUniform = -1;
+	soulShadowSoftnessUniform = -1;
+static GLint soulShadowsUniform = -1;
+static GLint soulShadowStrengthUniform = -1;
+static GLint soulShadowSoftnessUniform = -1;
 static qboolean soulAPIReady;
 static qboolean soulTriedInit;
 
@@ -160,6 +166,9 @@ static qboolean GL_SoulnessInit( void )
 		"uniform float uBloom;\n"
 		"uniform float uSSR;\n"
 		"uniform float uSunShafts;\n"
+		"uniform float uShadows;\n"
+		"uniform float uShadowStrength;\n"
+		"uniform float uShadowSoftness;\n"
 		"varying vec2 vTexCoord;\n"
 		"vec3 bloomSample(vec2 uv) {\n"
 		" vec3 c = texture2D(uScene, uv).rgb;\n"
@@ -191,8 +200,9 @@ static qboolean GL_SoulnessInit( void )
 		"  bloom += bloomSample(vTexCoord + vec2(-bloomStep.x, bloomStep.y)) * 0.075;\n"
 		" }\n"
 		" if (uHasDepth > 0.5) {\n"
+		"  if (uShadows > 0.001) {\n"
 		"  float depth = texture2D(uDepth, vTexCoord).r;\n"
-		"  vec2 px = 1.0 / max(uResolution, vec2(1.0));\n"
+		"  vec2 px = (1.0 + clamp(uShadowSoftness, 0.0, 2.0) * 0.75) / max(uResolution, vec2(1.0));\n"
 		"  float occ = 0.0;\n"
 		"  float bias = max(0.00035, depth * 0.0015);\n"
 		"  occ += max(depth - texture2D(uDepth, vTexCoord + vec2(px.x, 0.0)).r - bias, 0.0);\n"
@@ -211,7 +221,8 @@ static qboolean GL_SoulnessInit( void )
 		"  occ += 0.5 * max(depth - texture2D(uDepth, vTexCoord - vec2(0.0, wide.y)).r - bias, 0.0);\n"
 		"  float depthFade = 1.0 - smoothstep(0.92, 0.9995, depth);\n"
 		"  float aoAmount = clamp((occ / max(depth, 0.15)) * 5.0, 0.0, 0.34);\n"
-		"  ao = 1.0 - depthFade * aoAmount;\n"
+		"  ao = 1.0 - depthFade * aoAmount * clamp(uShadowStrength, 0.0, 1.0);\n"
+		"  }\n"
 		"  if (uSSR > 0.001) {\n"
 		"   vec2 px = 1.0 / max(uResolution, vec2(1.0));\n"
 		"   float dl = texture2D(uDepth, vTexCoord - vec2(px.x, 0.0)).r;\n"
@@ -322,6 +333,9 @@ static qboolean GL_SoulnessInit( void )
 	soulBloomUniform = soulGetUniformLocation( soulProgram, "uBloom" );
 	soulSSRUniform = soulGetUniformLocation( soulProgram, "uSSR" );
 	soulSunShaftsUniform = soulGetUniformLocation( soulProgram, "uSunShafts" );
+	soulShadowsUniform = soulGetUniformLocation( soulProgram, "uShadows" );
+	soulShadowStrengthUniform = soulGetUniformLocation( soulProgram, "uShadowStrength" );
+	soulShadowSoftnessUniform = soulGetUniformLocation( soulProgram, "uShadowSoftness" );
 	return true;
 }
 
@@ -469,6 +483,9 @@ void GL_SoulnessApply( void )
 	soulUniform1f( soulBloomUniform, bound( 0.0f, r_soulness_bloom.value, 1.5f ));
 	soulUniform1f( soulSSRUniform, bound( 0.0f, r_soulness_ssr.value, 1.0f ));
 	soulUniform1f( soulSunShaftsUniform, bound( 0.0f, r_soulness_sunshafts.value, 1.5f ));
+	soulUniform1f( soulShadowsUniform, r_soulness_shadows.value > 0.0f ? 1.0f : 0.0f );
+	soulUniform1f( soulShadowStrengthUniform, bound( 0.0f, r_soulness_shadow_strength.value, 1.0f ));
+	soulUniform1f( soulShadowSoftnessUniform, bound( 0.0f, r_soulness_shadow_softness.value, 2.0f ));
 	soulUniform1f( soulTimeUniform, gp_cl ? gp_cl->time : 0.0f );
 	soulUniform2f( soulResolutionUniform, (float)viewport[2], (float)viewport[3] );
 
