@@ -318,6 +318,8 @@ class Android:
 		if self.is_clang() or self.is_host():
 			linkflags += ['-fuse-ld=lld']
 
+		# Ensure 16 KB ELF LOAD alignment for Android 15/16 devices.
+		linkflags += ['-Wl,-z,max-page-size=16384']
 		linkflags += ['-Wl,--hash-style=sysv', '-Wl,--no-undefined', '-no-canonical-prefixes']
 		return linkflags
 
