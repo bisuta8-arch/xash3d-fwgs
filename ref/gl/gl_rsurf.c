@@ -801,9 +801,15 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 	// This is evaluated while lightmaps are built, preserving the fixed-function path.
 	if( r_sun_allowed.value > 0.0f && surf->plane )
 	{
-		vec3_t sunNormal;
-		const vec3_t sunDirection = { -0.35f, -0.25f, 0.90f };
+		vec3_t sunNormal, sunDirection, sunColor;
+		float sunIntensity = 1.0f;
 		float sunAmount;
+#if XASH_WIN32 && !XASH_GLES
+		R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, NULL );
+#else
+		VectorSet( sunDirection, -0.35f, -0.25f, 0.90f );
+		VectorSet( sunColor, 1.0f, 0.92f, 0.78f );
+#endif
 
 		VectorCopy( surf->plane->normal, sunNormal );
 		if( FBitSet( surf->flags, SURF_PLANEBACK ))
@@ -812,9 +818,9 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 		sunAmount = DotProduct( sunNormal, sunDirection );
 		if( sunAmount > 0.0f )
 		{
-			int sunR = Q_rint( 2400.0f * sunAmount * bound( 0.0f, r_sun_allowed.value, 1.0f ));
-			int sunG = Q_rint( 2200.0f * sunAmount * bound( 0.0f, r_sun_allowed.value, 1.0f ));
-			int sunB = Q_rint( 1850.0f * sunAmount * bound( 0.0f, r_sun_allowed.value, 1.0f ));
+			int sunR = Q_rint( 2400.0f * sunAmount * sunIntensity * sunColor[0] * bound( 0.0f, r_sun_allowed.value, 1.0f ));
+			int sunG = Q_rint( 2200.0f * sunAmount * sunIntensity * sunColor[1] * bound( 0.0f, r_sun_allowed.value, 1.0f ));
+			int sunB = Q_rint( 1850.0f * sunAmount * sunIntensity * sunColor[2] * bound( 0.0f, r_sun_allowed.value, 1.0f ));
 
 			for( int i = 0; i < size; i++ )
 			{
@@ -4167,6 +4173,21 @@ R_DrawWorld
 void R_DrawWorld( void )
 {
 	static float last_sun_allowed = -1.0f;
+#if XASH_WIN32 && !XASH_GLES
+	static int last_sun_hour = -1;
+	float sunHour = 12.0f;
+	vec3_t sunDirection, sunColor;
+	float sunIntensity;
+	if( r_sun_daytime.value > 0.0f )
+	{
+		R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, &sunHour );
+		if( last_sun_hour != (int)sunHour )
+		{
+			last_sun_hour = (int)sunHour;
+			GL_RebuildLightmaps();
+		}
+	}
+#endif
 
 	// paranoia issues: when gl_renderer is "0" we need have something valid for currententity
 	// to prevent crashing until HeadShield drawing.
