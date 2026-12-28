@@ -4173,22 +4173,6 @@ R_DrawWorld
 void R_DrawWorld( void )
 {
 	static float last_sun_allowed = -1.0f;
-#if XASH_WIN32 && !XASH_GLES
-	static int last_sun_hour = -1;
-	float sunHour = 12.0f;
-	vec3_t sunDirection, sunColor;
-	float sunIntensity;
-	if( r_sun_daytime.value > 0.0f )
-	{
-		R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, &sunHour );
-		if( last_sun_hour != (int)sunHour )
-		{
-			last_sun_hour = (int)sunHour;
-			GL_RebuildLightmaps();
-		}
-	}
-#endif
-
 	// paranoia issues: when gl_renderer is "0" we need have something valid for currententity
 	// to prevent crashing until HeadShield drawing.
 	RI.currententity = CL_GetEntityByIndex( 0 );
@@ -4205,6 +4189,22 @@ void R_DrawWorld( void )
 		last_sun_allowed = r_sun_allowed.value;
 		GL_RebuildLightmaps();
 	}
+
+#if XASH_WIN32 && !XASH_GLES
+	static int last_sun_hour = -1;
+	float sunHour = 12.0f;
+	vec3_t sunDirection, sunColor;
+	float sunIntensity;
+	if( r_sun_daytime.value > 0.0f )
+	{
+		R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, &sunHour );
+		if( last_sun_hour != (int)sunHour )
+		{
+			last_sun_hour = (int)sunHour;
+			GL_RebuildLightmaps();
+		}
+	}
+#endif
 
 	VectorCopy( RI.cullorigin, tr.modelorg );
 	memset( gl_lms.lightmap_surfaces, 0, sizeof( gl_lms.lightmap_surfaces ));
