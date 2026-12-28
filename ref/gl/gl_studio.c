@@ -417,7 +417,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	VectorSet( sunDirection, -g_studio.lightvec[0], -g_studio.lightvec[1], -g_studio.lightvec[2] );
 	VectorSet( sunColor, 1.0f, 0.94f, 0.82f );
 #endif
-	studioPBRUniform3f(studioPBRLightDir,-sunDirection[0],-sunDirection[1],-sunDirection[2]);
+	studioPBRUniform3f(studioPBRLightDir,sunDirection[0],sunDirection[1],sunDirection[2]);
 	studioPBRUniform3f(studioPBRSunColor,sunColor[0],sunColor[1],sunColor[2]);
 	studioPBRUniform1f(studioPBRSunIntensity,sunIntensity);
 	studioPBRUniform1f(studioPBRSunStrength,bound(0.0f,(r_studio_sun.value>r_soulness_studio_sun.value?r_studio_sun.value:r_soulness_studio_sun.value),1.0f));
