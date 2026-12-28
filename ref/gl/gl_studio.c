@@ -1627,6 +1627,16 @@ static void R_StudioSetupLighting( alight_t *plight )
 		scale = RI.currententity->curstate.scale;
 
 	g_studio.ambientlight = plight->ambientlight;
+#if XASH_WIN32 && !XASH_GLES
+	// Add a restrained solar ambient fill without replacing the engine light estimate.
+	if( r_sun_ambient.value > 0.0f )
+	{
+		vec3_t sunDirection, sunColor;
+		float sunIntensity = 1.0f;
+		R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, NULL );
+		g_studio.ambientlight += 12.0f * bound( 0.0f, r_sun_ambient.value, 1.0f ) * sunIntensity;
+	}
+#endif
 	g_studio.shadelight = plight->shadelight;
 	VectorCopy( plight->plightvec, g_studio.lightvec );
 
