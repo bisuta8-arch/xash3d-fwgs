@@ -40,7 +40,8 @@ CVAR_DEFINE_AUTO( r_ripple, "0", FCVAR_GLCONFIG, "enable software-like water tex
 CVAR_DEFINE_AUTO( r_watershader, "0", FCVAR_GLCONFIG, "enable optional GLSL water material shader" );
 CVAR_DEFINE_AUTO( r_soulness, "0", FCVAR_GLCONFIG, "enable Soulness full-scene atmospheric post-processing" );
 CVAR_DEFINE_AUTO( r_soulness_bloom, "0", FCVAR_GLCONFIG, "Soulness bright-pass bloom strength (0 disables, 1.0 normal)" );
-CVAR_DEFINE_AUTO( r_soulness_ssr, "0", FCVAR_GLCONFIG, "Soulness screen-space reflection approximation (0 disables, 1 normal)" );
+CVAR_DEFINE_AUTO( r_soulness_ssr, "0", FCVAR_GLCONFIG, "Soulness screen-space ray-marched reflections (0 disables, 1 normal)" );
+CVAR_DEFINE_AUTO( r_soulness_rt_quality, "1", FCVAR_GLCONFIG, "Soulness ray-marched reflection quality (0 low, 1 medium, 2 high)" );
 CVAR_DEFINE_AUTO( r_soulness_sunshafts, "0", FCVAR_GLCONFIG, "Soulness screen-space sun shafts strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_shadows, "0", FCVAR_GLCONFIG, "enable Soulness depth-based contact occlusion" );
 CVAR_DEFINE_AUTO( r_soulness_shadow_strength, "0.5", FCVAR_GLCONFIG, "Soulness contact occlusion strength (0 to 1)" );
@@ -1276,6 +1277,7 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_bloom );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_ssr );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_rt_quality );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_sunshafts );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_pbr );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_sun );
