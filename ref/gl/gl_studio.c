@@ -348,7 +348,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	if(envmapUnit==7)
 		gloss=0;
 
-	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!godRaysLight)
+	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!godRaysLight)
 		return false;
 
 	/* Keep emissive on a genuinely unused unit; never overwrite envmap or another map. */
@@ -407,7 +407,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
 	studioPBRUniform3f(studioPBRLightDir,-g_studio.lightvec[0],-g_studio.lightvec[1],-g_studio.lightvec[2]);
-	studioPBRUniform1f(studioPBRSunStrength,bound(0.0f,r_soulness_studio_sun.value,2.0f));
+	studioPBRUniform1f(studioPBRSunStrength,bound(0.0f,(r_studio_sun.value>r_soulness_studio_sun.value?r_studio_sun.value:r_soulness_studio_sun.value),1.0f));
 	studioPBRUniform1f(studioPBRSunLight,bound(0.0f,g_studio.shadelight/255.0f,1.0f));
 #if XASH_WIN32 && !XASH_GLES
 	studioPBRUniform1f(studioPBRGodRaysLight,godRaysLight?bound(0.0f,r_soulness_godrays_intensity.value*r_soulness_godrays_weight.value,1.5f):0.0f);
