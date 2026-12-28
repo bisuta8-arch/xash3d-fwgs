@@ -317,8 +317,12 @@ static qboolean R_StudioPBRInit( void )
 }
 static qboolean R_StudioPBRBegin( int basetex )
 {
-	int n,r,m,ao,orm,spec,gloss,emissive,envmap,emissiveUnit=-1;
-	if((!r_soulness_pbr.value&&!r_soulness_studio_sun.value&&!r_soulness_ambient.value&&!r_soulness_envmap.value)||basetex<=0||!R_StudioPBRInit()) return false;
+	int n,r,m,ao,orm,spec,gloss,emissive,envmap,envmapUnit=-1,emissiveUnit=-1;
+	int units=GL_MaxTextureUnits();
+
+	if((!r_soulness_pbr.value&&!r_soulness_studio_sun.value&&!r_soulness_ambient.value&&!r_soulness_envmap.value)||basetex<=0||!R_StudioPBRInit())
+		return false;
+
 	n=R_StudioGetPBRTexture(basetex,STUDIO_PBR_NORMAL);
 	r=R_StudioGetPBRTexture(basetex,STUDIO_PBR_ROUGHNESS);
 	m=R_StudioGetPBRTexture(basetex,STUDIO_PBR_METALNESS);
@@ -327,36 +331,63 @@ static qboolean R_StudioPBRBegin( int basetex )
 	spec=R_StudioGetPBRTexture(basetex,STUDIO_PBR_SPECULAR);
 	gloss=R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS);
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
-	envmap=(r_soulness_envmap.value>0.0f&&GL_MaxTextureUnits()>8)?R_StudioGetPBRTexture(basetex,STUDIO_PBR_ENVMAP):0;
-	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_soulness_ambient.value) return false;
+
+	/* Unit 8 is preferred; fall back to unit 7 on hardware with 8 units.
+	 * In that fallback, glossiness is temporarily omitted to avoid a sampler conflict. */
+	envmap=0;
+	if(r_soulness_envmap.value>0.0f&&units>7)
+	{
+		envmap=R_StudioGetPBRTexture(basetex,STUDIO_PBR_ENVMAP);
+		if(envmap)
+			envmapUnit=(units>8)?8:7;
+	}
+	if(envmapUnit==7)
+		gloss=0;
+
+	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_soulness_ambient.value)
+		return false;
+
+	/* Keep emissive on a genuinely unused unit; never overwrite envmap or another map. */
 	if(emissive)
 	{
-		if(envmap)
+		if(units>9)
+			emissiveUnit=9;
+		else
 		{
-			if(GL_MaxTextureUnits()>9) emissiveUnit=9;
-			else if(!gloss) emissiveUnit=7;
-			else if(!spec) emissiveUnit=6;
-			else if(!orm) emissiveUnit=5;
-			else if(!ao) emissiveUnit=4;
-			else if(!m) emissiveUnit=3;
-			else if(!r) emissiveUnit=2;
-			else if(!n) emissiveUnit=1;
+			for(int i=1;i<units;i++)
+			{
+				qboolean used=false;
+				if(i==envmapUnit) used=true;
+				else if(i==1&&n) used=true;
+				else if(i==2&&r) used=true;
+				else if(i==3&&m) used=true;
+				else if(i==4&&ao) used=true;
+				else if(i==5&&orm) used=true;
+				else if(i==6&&spec) used=true;
+				else if(i==7&&gloss) used=true;
+				else if(i==8&&envmapUnit==8) used=true;
+				if(!used)
+				{
+					emissiveUnit=i;
+					break;
+				}
+			}
 		}
-		else if(GL_MaxTextureUnits()>8) emissiveUnit=8;
-		else if(!gloss) emissiveUnit=7;
-		else if(!spec) emissiveUnit=6;
-		else if(!orm) emissiveUnit=5;
-		else if(!ao) emissiveUnit=4;
-		else if(!m) emissiveUnit=3;
-		else if(!r) emissiveUnit=2;
-		else if(!n) emissiveUnit=1;
 	}
-	GL_Bind(1,n?n:tr.whiteTexture);GL_Bind(2,r?r:tr.whiteTexture);
-	GL_Bind(3,m?m:tr.whiteTexture);GL_Bind(4,ao?ao:tr.whiteTexture);
+
+	GL_Bind(1,n?n:tr.whiteTexture);
+	GL_Bind(2,r?r:tr.whiteTexture);
+	GL_Bind(3,m?m:tr.whiteTexture);
+	GL_Bind(4,ao?ao:tr.whiteTexture);
 	GL_Bind(5,orm?orm:tr.whiteTexture);
-	GL_Bind(6,spec?spec:tr.whiteTexture);GL_Bind(7,gloss?gloss:tr.whiteTexture);
-	if(envmap) GL_Bind(8,envmap);
-	if(emissiveUnit>=0) GL_Bind(emissiveUnit,emissive);
+	GL_Bind(6,spec?spec:tr.whiteTexture);
+	if(envmapUnit!=7)
+		GL_Bind(7,gloss?gloss:tr.whiteTexture);
+	if(envmapUnit>=0)
+		GL_Bind(envmapUnit,envmap);
+	if(emissiveUnit>=0)
+		GL_Bind(emissiveUnit,emissive);
+
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&studioPBROldProgram);
 	studioPBRUseProgram(studioPBRProgram);
 	studioPBRUniform1f(studioPBRHasNormal,n?1.0f:0.0f);
@@ -367,6 +398,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasSpecular,spec?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasGlossiness,gloss?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasEnvMap,envmap?1.0f:0.0f);
+	studioPBRUniform1i(studioPBREnvMapSampler,envmapUnit>=0?envmapUnit:8);
 	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,r_soulness_envmap.value,2.0f));
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
