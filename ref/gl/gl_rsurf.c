@@ -4166,6 +4166,8 @@ R_DrawWorld
 */
 void R_DrawWorld( void )
 {
+	static float last_sun_allowed = -1.0f;
+
 	// paranoia issues: when gl_renderer is "0" we need have something valid for currententity
 	// to prevent crashing until HeadShield drawing.
 	RI.currententity = CL_GetEntityByIndex( 0 );
@@ -4175,6 +4177,13 @@ void R_DrawWorld( void )
 	RI.currentmodel = RI.currententity->model;
 	if( !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) || FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
 		return;
+
+	// Rebuild lightmaps when the sun toggle changes so the cvar works at runtime.
+	if( last_sun_allowed < 0.0f || last_sun_allowed != r_sun_allowed.value )
+	{
+		last_sun_allowed = r_sun_allowed.value;
+		GL_RebuildLightmaps();
+	}
 
 	VectorCopy( RI.cullorigin, tr.modelorg );
 	memset( gl_lms.lightmap_surfaces, 0, sizeof( gl_lms.lightmap_surfaces ));
