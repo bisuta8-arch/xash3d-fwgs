@@ -847,6 +847,13 @@ extern convar_t	r_soulness_envmap;
 extern convar_t	r_soulness_studio_sun;
 extern convar_t	r_studio_sun;
 extern convar_t	r_sun_allowed;
+#if XASH_WIN32 && !XASH_GLES
+extern convar_t r_sun_daytime;
+extern convar_t r_sun_daytime_speed;
+extern convar_t r_sun_daytime_time;
+extern convar_t r_sun_daytime_intensity;
+void R_SunDaytimeGet( vec3_t direction, vec3_t color, float *intensity, float *hour );
+#endif
 extern convar_t	r_studio_bump_reflection;
 void R_StudioPBRShutdown( void );
 extern convar_t r_ripple_updatetime;
