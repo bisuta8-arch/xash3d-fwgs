@@ -396,6 +396,7 @@ enum
 	STUDIO_PBR_METALNESS,
 	STUDIO_PBR_EMISSIVE,
 	STUDIO_PBR_ORM,
+	STUDIO_PBR_ENVMAP,
 	STUDIO_PBR_MAP_COUNT
 };
 int R_StudioGetPBRTexture( int basetex, int map );
@@ -838,6 +839,7 @@ extern convar_t	r_soulness_shadows;
 extern convar_t	r_soulness_shadow_strength;
 extern convar_t	r_soulness_shadow_softness;
 extern convar_t	r_soulness_pbr;
+extern convar_t	r_soulness_envmap;
 extern convar_t	r_soulness_studio_sun;
 extern convar_t	r_soulness_water_sun;
 extern convar_t	r_soulness_ambient;
