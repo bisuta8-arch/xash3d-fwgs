@@ -43,6 +43,13 @@ CVAR_DEFINE_AUTO( r_soulness_bloom, "0", FCVAR_GLCONFIG, "Soulness bright-pass b
 CVAR_DEFINE_AUTO( r_soulness_ssr, "0", FCVAR_GLCONFIG, "Soulness screen-space reflection approximation (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_sunshafts, "0", FCVAR_GLCONFIG, "Soulness screen-space sun shafts strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_gi, "0", FCVAR_GLCONFIG, "Soulness depth-aware screen-space indirect lighting and color bleeding (0 disables)" );
+#if XASH_WIN32 && !XASH_GLES
+CVAR_DEFINE_AUTO( r_soulness_godrays, "0", FCVAR_GLCONFIG, "Soulness screen-space God Rays (0 disables, requires depth texture)" );
+CVAR_DEFINE_AUTO( r_soulness_godrays_intensity, "0.8", FCVAR_GLCONFIG, "Soulness God Rays intensity" );
+CVAR_DEFINE_AUTO( r_soulness_godrays_density, "0.8", FCVAR_GLCONFIG, "Soulness God Rays radial density" );
+CVAR_DEFINE_AUTO( r_soulness_godrays_decay, "0.95", FCVAR_GLCONFIG, "Soulness God Rays illumination decay" );
+CVAR_DEFINE_AUTO( r_soulness_godrays_weight, "0.4", FCVAR_GLCONFIG, "Soulness God Rays sample weight" );
+#endif
 CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR material response for compatible studio models" );
 CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "studio material environment-map reflection strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
@@ -1272,6 +1279,13 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_ssr );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_sunshafts );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_gi );
+#if XASH_WIN32 && !XASH_GLES
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_intensity );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_density );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_decay );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_weight );
+#endif
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_pbr );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_envmap );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_sun );
