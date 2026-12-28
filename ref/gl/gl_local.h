@@ -834,6 +834,7 @@ extern convar_t	r_soulness;
 extern convar_t	r_soulness_bloom;
 extern convar_t	r_soulness_ssr;
 extern convar_t	r_soulness_sunshafts;
+extern convar_t	r_soulness_gi;
 extern convar_t	r_soulness_pbr;
 extern convar_t	r_soulness_envmap;
 extern convar_t	r_soulness_studio_sun;
