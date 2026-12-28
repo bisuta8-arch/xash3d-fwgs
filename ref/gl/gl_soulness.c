@@ -75,6 +75,13 @@ static GLint soulBloomUniform = -1;
 static GLint soulSSRUniform = -1;
 static GLint soulSunShaftsUniform = -1;
 static GLint soulGIUniform = -1;
+#if XASH_WIN32 && !XASH_GLES
+static GLint soulGodRaysUniform = -1;
+static GLint soulGodRaysIntensityUniform = -1;
+static GLint soulGodRaysDensityUniform = -1;
+static GLint soulGodRaysDecayUniform = -1;
+static GLint soulGodRaysWeightUniform = -1;
+#endif
 static qboolean soulAPIReady;
 static qboolean soulTriedInit;
 
@@ -162,6 +169,11 @@ static qboolean GL_SoulnessInit( void )
 		"uniform float uSSR;\n"
 		"uniform float uSunShafts;\n"
 		"uniform float uGI;\n"
+		"uniform float uGodRays;\n"
+		"uniform float uGodRaysIntensity;\n"
+		"uniform float uGodRaysDensity;\n"
+		"uniform float uGodRaysDecay;\n"
+		"uniform float uGodRaysWeight;\n"
 		"varying vec2 vTexCoord;\n"
 		"vec3 bloomSample(vec2 uv) {\n"
 		" vec3 c = texture2D(uScene, uv).rgb;\n"
@@ -177,9 +189,11 @@ static qboolean GL_SoulnessInit( void )
 		" vec2 p = vTexCoord * 2.0 - 1.0;\n"
 		" float vignette = 1.0 - smoothstep(0.35, 1.55, dot(p, p)) * 0.30;\n"
 		" float ao = 1.0;\n"
+		" vec3 gi = vec3(0.0);\n"
 		" vec3 bloom = vec3(0.0);\n"
 		" vec3 reflection = vec3(0.0);\n"
 		" float sunShafts = 0.0;\n"
+		" vec3 godRays = vec3(0.0);\n"
 		" if (uBloom > 0.001) {\n"
 		"  vec2 bloomStep = 2.0 / max(uResolution, vec2(1.0));\n"
 		"  bloom = bloomSample(vTexCoord) * 0.20;\n"
@@ -271,6 +285,42 @@ static qboolean GL_SoulnessInit( void )
 		"   reflection = texture2D(uScene, hitUV).rgb * edgeMask * hitConfidence * distanceFade * reflectionStrength;\n"
 		"  }\n"
 		" }\n"
+		" if (uGodRays > 0.001 && uHasDepth > 0.5) {\n"
+		"  vec2 lightPositionSum = vec2(0.0);\n"
+		"  float lightWeightSum = 0.0;\n"
+		"  for (int y = 0; y < 6; y++) {\n"
+		"   for (int x = 0; x < 6; x++) {\n"
+		"    vec2 sourceUV = (vec2(float(x), float(y)) + vec2(0.5)) / 6.0;\n"
+		"    float sourceDepth = texture2D(uDepth, sourceUV).r;\n"
+		"    vec3 sourceColor = texture2D(uScene, sourceUV).rgb;\n"
+		"    float sourceLuma = dot(sourceColor, vec3(0.299, 0.587, 0.114));\n"
+		"    float sky = smoothstep(0.985, 0.9995, sourceDepth);\n"
+		"    float bright = smoothstep(0.62, 0.92, sourceLuma);\n"
+		"    float sourceWeight = sky * bright * sourceLuma;\n"
+		"    lightPositionSum += sourceUV * sourceWeight;\n"
+		"    lightWeightSum += sourceWeight;\n"
+		"   }\n"
+		"  }\n"
+		"  if (lightWeightSum > 0.0001) {\n"
+		"   vec2 lightPosition = lightPositionSum / lightWeightSum;\n"
+		"   vec2 rayStep = (vTexCoord - lightPosition) * (clamp(uGodRaysDensity, 0.1, 2.0) / 24.0);\n"
+		"   vec2 rayUV = vTexCoord;\n"
+		"   float illuminationDecay = 1.0;\n"
+		"   vec3 rayAccum = vec3(0.0);\n"
+		"   for (int rayIndex = 0; rayIndex < 24; rayIndex++) {\n"
+		"    rayUV -= rayStep;\n"
+		"    vec2 safeUV = clamp(rayUV, vec2(0.001), vec2(0.999));\n"
+		"    float rayDepth = texture2D(uDepth, safeUV).r;\n"
+		"    vec3 raySample = texture2D(uScene, safeUV).rgb;\n"
+		"    float rayLuma = dot(raySample, vec3(0.299, 0.587, 0.114));\n"
+		"    float skyVisibility = smoothstep(0.985, 0.9995, rayDepth);\n"
+		"    float brightPass = smoothstep(0.62, 0.92, rayLuma);\n"
+		"    rayAccum += raySample * (skyVisibility * brightPass * illuminationDecay);\n"
+		"    illuminationDecay *= clamp(uGodRaysDecay, 0.80, 0.99);\n"
+		"   }\n"
+		"   godRays = rayAccum * (clamp(uGodRaysIntensity, 0.0, 2.0) * clamp(uGodRaysWeight, 0.0, 2.0) / 24.0);\n"
+		"  }\n"
+		" }\n"
 		" if (uSunShafts > 0.001 && uHasDepth > 0.5) {\n"
 		"  vec2 toLight = vec2(0.5, 0.5) - vTexCoord;\n"
 		"  float shaftSum = 0.0;\n"
@@ -287,7 +337,7 @@ static qboolean GL_SoulnessInit( void )
 		"  sunShafts = shaftSum * 0.1 * clamp(uSunShafts, 0.0, 1.5);\n"
 		" }\n"
 		" float grain = fract(sin(dot(gl_FragCoord.xy + uResolution * (uTime * 0.0001), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;\n"
-		" vec3 color = cold * vignette * ao + bloom * clamp(uBloom, 0.0, 1.5) + gi + reflection + vec3(0.92, 0.84, 0.68) * sunShafts + vec3(grain * 0.012);\n"
+		" vec3 color = cold * vignette * ao + bloom * clamp(uBloom, 0.0, 1.5) + gi + reflection + vec3(0.92, 0.84, 0.68) * sunShafts + godRays + vec3(grain * 0.012);\n"
 		" gl_FragColor = vec4(color, src.a);\n"
 		"}\n";
 	GLuint vertex, fragment;
@@ -345,6 +395,13 @@ static qboolean GL_SoulnessInit( void )
 	soulSSRUniform = soulGetUniformLocation( soulProgram, "uSSR" );
 	soulSunShaftsUniform = soulGetUniformLocation( soulProgram, "uSunShafts" );
 	soulGIUniform = soulGetUniformLocation( soulProgram, "uGI" );
+#if XASH_WIN32 && !XASH_GLES
+	soulGodRaysUniform = soulGetUniformLocation( soulProgram, "uGodRays" );
+	soulGodRaysIntensityUniform = soulGetUniformLocation( soulProgram, "uGodRaysIntensity" );
+	soulGodRaysDensityUniform = soulGetUniformLocation( soulProgram, "uGodRaysDensity" );
+	soulGodRaysDecayUniform = soulGetUniformLocation( soulProgram, "uGodRaysDecay" );
+	soulGodRaysWeightUniform = soulGetUniformLocation( soulProgram, "uGodRaysWeight" );
+#endif
 	return true;
 }
 
@@ -493,6 +550,13 @@ void GL_SoulnessApply( void )
 	soulUniform1f( soulSSRUniform, bound( 0.0f, r_soulness_ssr.value, 1.0f ));
 	soulUniform1f( soulSunShaftsUniform, bound( 0.0f, r_soulness_sunshafts.value, 1.5f ));
 	soulUniform1f( soulGIUniform, bound( 0.0f, r_soulness_gi.value, 1.5f ));
+#if XASH_WIN32 && !XASH_GLES
+	soulUniform1f( soulGodRaysUniform, bound( 0.0f, r_soulness_godrays.value, 1.0f ));
+	soulUniform1f( soulGodRaysIntensityUniform, bound( 0.0f, r_soulness_godrays_intensity.value, 2.0f ));
+	soulUniform1f( soulGodRaysDensityUniform, bound( 0.1f, r_soulness_godrays_density.value, 2.0f ));
+	soulUniform1f( soulGodRaysDecayUniform, bound( 0.80f, r_soulness_godrays_decay.value, 0.99f ));
+	soulUniform1f( soulGodRaysWeightUniform, bound( 0.0f, r_soulness_godrays_weight.value, 2.0f ));
+#endif
 	soulUniform1f( soulTimeUniform, gp_cl ? gp_cl->time : 0.0f );
 	soulUniform2f( soulResolutionUniform, (float)viewport[2], (float)viewport[3] );
 
