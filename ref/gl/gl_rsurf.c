@@ -829,6 +829,25 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 				r_blocklights[i * 3 + 2] += sunB;
 			}
 		}
+
+#if XASH_WIN32 && !XASH_GLES
+		// A low-energy hemispherical fill keeps shadowed BSP faces from going completely dark.
+		if( r_sun_ambient.value > 0.0f && sunIntensity > 0.0f )
+		{
+			float skyFactor = 0.25f + 0.75f * bound( 0.0f, sunNormal[2], 1.0f );
+			float ambientScale = bound( 0.0f, r_sun_ambient.value, 1.0f ) * sunIntensity * skyFactor;
+			int ambientR = Q_rint( 320.0f * ambientScale * sunColor[0] );
+			int ambientG = Q_rint( 300.0f * ambientScale * sunColor[1] );
+			int ambientB = Q_rint( 270.0f * ambientScale * sunColor[2] );
+
+			for( int i = 0; i < size; i++ )
+			{
+				r_blocklights[i * 3 + 0] += ambientR;
+				r_blocklights[i * 3 + 1] += ambientG;
+				r_blocklights[i * 3 + 2] += ambientB;
+			}
+		}
+#endif
 	}
 
 	// add all the dynamic lights
@@ -4173,6 +4192,9 @@ R_DrawWorld
 void R_DrawWorld( void )
 {
 	static float last_sun_allowed = -1.0f;
+#if XASH_WIN32 && !XASH_GLES
+	static float last_sun_ambient = -1.0f;
+#endif
 	// paranoia issues: when gl_renderer is "0" we need have something valid for currententity
 	// to prevent crashing until HeadShield drawing.
 	RI.currententity = CL_GetEntityByIndex( 0 );
@@ -4189,6 +4211,13 @@ void R_DrawWorld( void )
 		last_sun_allowed = r_sun_allowed.value;
 		GL_RebuildLightmaps();
 	}
+#if XASH_WIN32 && !XASH_GLES
+	if( last_sun_ambient < 0.0f || last_sun_ambient != r_sun_ambient.value )
+	{
+		last_sun_ambient = r_sun_ambient.value;
+		GL_RebuildLightmaps();
+	}
+#endif
 
 #if XASH_WIN32 && !XASH_GLES
 	static int last_sun_hour = -1;
