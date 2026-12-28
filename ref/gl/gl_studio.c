@@ -182,6 +182,7 @@ static GLint studioPBRHasNormal=-1, studioPBRHasRoughness=-1, studioPBRHasMetaln
 static GLint studioPBRHasSpecular=-1, studioPBRHasGlossiness=-1;
 static GLint studioPBREnvMapSampler=-1, studioPBRHasEnvMap=-1, studioPBREnvMapStrength=-1;
 static GLint studioPBRLightDir=-1, studioPBRSunStrength=-1, studioPBRSunLight=-1;
+static GLint studioPBRSunColor=-1, studioPBRSunIntensity=-1;
 static GLint studioPBRGodRaysLight=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
@@ -238,7 +239,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;"
-		"uniform vec3 uLightDir;uniform float uSunStrength;uniform float uSunLight;uniform float uGodRaysLight;"
+		"uniform vec3 uLightDir;uniform vec3 uSunColor;uniform float uSunStrength;uniform float uSunLight;uniform float uSunIntensity;uniform float uGodRaysLight;"
 		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;varying vec3 vLightDir;"
 		"void main(){vec4 a=texture2D(uAlbedo,vTexCoord);vec3 N=normalize(vViewNormal);"
 		"if(uHasNormal>0.5){vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);"
@@ -264,8 +265,8 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 L=normalize(vLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
 		"float sunPower=mix(96.0,6.0,r*r);float sunSpec=pow(max(dot(N,H),0.0),sunPower)*ndotl;"
 		"vec3 sunF=F0+(1.0-F0)*pow(1.0-max(dot(V,H),0.0),5.0);"
-		"vec3 sun=sunF*sunSpec*uSunStrength*uSunLight*vec3(1.0,0.94,0.82);"
-		"vec3 godRaySun=a.rgb*ndotl*uGodRaysLight*uSunLight*vec3(1.0,0.91,0.76);"
+		"vec3 sun=sunF*sunSpec*uSunStrength*uSunLight*uSunIntensity*uSunColor;"
+		"vec3 godRaySun=a.rgb*ndotl*uGodRaysLight*uSunLight*uSunIntensity*uSunColor;"
 		"vec3 emissive=texture2D(uEmissive,vTexCoord).rgb*uHasEmissive;"
 		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+sheen+sun+godRaySun+envReflection+emissive,a.a*vLighting.a);}";
 	GLuint vs,fs; GLint linked=GL_FALSE;
@@ -305,6 +306,8 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRSunStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSunStrength");
 	studioPBRSunLight=studioPBRGetUniformLocation(studioPBRProgram,"uSunLight");
 	studioPBRGodRaysLight=studioPBRGetUniformLocation(studioPBRProgram,"uGodRaysLight");
+	studioPBRSunColor=studioPBRGetUniformLocation(studioPBRProgram,"uSunColor");
+	studioPBRSunIntensity=studioPBRGetUniformLocation(studioPBRProgram,"uSunIntensity");
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&oldProgram);
 	studioPBRUseProgram(studioPBRProgram);
 	studioPBRUniform1i(studioPBRAlbedoSampler,0);studioPBRUniform1i(studioPBRNormalSampler,1);
@@ -318,13 +321,15 @@ static qboolean R_StudioPBRInit( void )
 static qboolean R_StudioPBRBegin( int basetex )
 {
 	int n,r,m,ao,orm,spec,gloss,emissive,envmap,envmapUnit=-1,emissiveUnit=-1;
+	vec3_t sunDirection, sunColor;
+	float sunIntensity = 1.0f;
 	int units=GL_MaxTextureUnits();
 	qboolean godRaysLight = false;
 #if XASH_WIN32 && !XASH_GLES
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if((!r_soulness_pbr.value&&!r_soulness_studio_sun.value&&!r_soulness_envmap.value&&!r_studio_bump_reflection.value&&!godRaysLight)||basetex<=0||!R_StudioPBRInit())
+	if((!r_soulness_pbr.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_envmap.value&&!r_studio_bump_reflection.value&&!godRaysLight)||basetex<=0||!R_StudioPBRInit())
 		return false;
 
 	n=R_StudioGetPBRTexture(basetex,STUDIO_PBR_NORMAL);
@@ -406,7 +411,15 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,(r_soulness_envmap.value>r_studio_bump_reflection.value?r_soulness_envmap.value:r_studio_bump_reflection.value),2.0f));
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
-	studioPBRUniform3f(studioPBRLightDir,-g_studio.lightvec[0],-g_studio.lightvec[1],-g_studio.lightvec[2]);
+	#if XASH_WIN32 && !XASH_GLES
+	R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, NULL );
+#else
+	VectorSet( sunDirection, -g_studio.lightvec[0], -g_studio.lightvec[1], -g_studio.lightvec[2] );
+	VectorSet( sunColor, 1.0f, 0.94f, 0.82f );
+#endif
+	studioPBRUniform3f(studioPBRLightDir,-sunDirection[0],-sunDirection[1],-sunDirection[2]);
+	studioPBRUniform3f(studioPBRSunColor,sunColor[0],sunColor[1],sunColor[2]);
+	studioPBRUniform1f(studioPBRSunIntensity,sunIntensity);
 	studioPBRUniform1f(studioPBRSunStrength,bound(0.0f,(r_studio_sun.value>r_soulness_studio_sun.value?r_studio_sun.value:r_soulness_studio_sun.value),1.0f));
 	studioPBRUniform1f(studioPBRSunLight,bound(0.0f,g_studio.shadelight/255.0f,1.0f));
 #if XASH_WIN32 && !XASH_GLES
@@ -431,6 +444,7 @@ void R_StudioPBRShutdown( void )
 	studioPBREnvMapSampler=studioPBRHasEnvMap=studioPBREnvMapStrength=-1;
 	studioPBRHasSpecular=studioPBRHasGlossiness=studioPBRHasEmissive=-1;
 	studioPBRLightDir=studioPBRSunStrength=studioPBRSunLight=-1;
+	studioPBRSunColor=studioPBRSunIntensity=-1;
 	studioPBRGodRaysLight=-1;
 	studioPBREmissiveSampler=-1;
 	studioPBRAPIReady=false;studioPBRTriedInit=false;
