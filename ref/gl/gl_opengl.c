@@ -47,6 +47,7 @@ CVAR_DEFINE_AUTO( r_soulness_shadows, "0", FCVAR_GLCONFIG, "enable Soulness dept
 CVAR_DEFINE_AUTO( r_soulness_shadow_strength, "0.5", FCVAR_GLCONFIG, "Soulness contact occlusion strength (0 to 1)" );
 CVAR_DEFINE_AUTO( r_soulness_shadow_softness, "1.0", FCVAR_GLCONFIG, "Soulness contact occlusion radius (0 to 2)" );
 CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR material response for compatible studio models" );
+CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "studio material environment-map reflection strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
 CVAR_DEFINE_AUTO( r_soulness_water_sun, "0", FCVAR_GLCONFIG, "enable animated sun reflections on BSP water surfaces" );
 CVAR_DEFINE_AUTO( r_soulness_ambient, "1", FCVAR_GLCONFIG, "enable Soulness hemisphere ambient lighting for BSP and studio models" );
@@ -1280,6 +1281,7 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_rt_quality );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_sunshafts );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_pbr );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_envmap );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_sun );
 	gEngfuncs.Cvar_RegisterVariable( &r_ripple_updatetime );
 	gEngfuncs.Cvar_RegisterVariable( &r_ripple_spawntime );
