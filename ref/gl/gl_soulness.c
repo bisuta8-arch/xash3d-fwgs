@@ -66,6 +66,7 @@ static int soulDepthTextureWidth;
 static int soulDepthTextureHeight;
 static qboolean soulCopyErrorReported;
 static qboolean soulDrawErrorReported;
+static qboolean soulDepthErrorReported;
 static GLint soulSceneSampler = -1;
 static GLint soulTimeUniform = -1;
 static GLint soulResolutionUniform = -1;
@@ -257,7 +258,7 @@ static qboolean GL_SoulnessInit( void )
 		"     if (candidate > hitConfidence) { hitConfidence = candidate; hitUV = sampleUV; hitDistance = travel; }\n"
 		"    }\n"
 		"   }\n"
-		"   float edgeMask = smoothstep(0.00015, 0.008, edge);\n"
+		"   float edgeMask = smoothstep(0.00001, 0.0010, edge) * (1.0 - smoothstep(0.92, 0.9995, depth));\n"
 		"   float distanceFade = 1.0 - smoothstep(maxDistance * 0.75, maxDistance, hitDistance);\n"
 		"   float reflectionStrength = clamp(uSSR, 0.0, 1.0) * mix(0.42, 0.60, quality * 0.5);\n"
 		"   reflection = texture2D(uScene, hitUV).rgb * edgeMask * hitConfidence * distanceFade * reflectionStrength;\n"
@@ -457,6 +458,12 @@ void GL_SoulnessApply( void )
 	pglBindTexture( GL_TEXTURE_2D, oldDepthTextureBinding );
 #endif
 
+	if( hasDepth < 0.5f && r_soulness_ssr.value > 0.0f && depthError != GL_NO_ERROR && !soulDepthErrorReported )
+	{
+		gEngfuncs.Con_Printf( S_WARN "Soulness: SSR depth copy unavailable (OpenGL error 0x%04X); reflections need a readable depth buffer.\\n", depthError );
+		soulDepthErrorReported = true;
+	}
+
 	if( glError != GL_NO_ERROR )
 	{
 		if( !soulCopyErrorReported )
@@ -540,6 +547,7 @@ void GL_SoulnessShutdown( void )
 	soulDepthTextureHeight = 0;
 	soulCopyErrorReported = false;
 	soulDrawErrorReported = false;
+	soulDepthErrorReported = false;
 	soulSceneSampler = -1;
 	soulTimeUniform = -1;
 	soulResolutionUniform = -1;
