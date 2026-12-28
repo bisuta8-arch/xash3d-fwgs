@@ -66,7 +66,6 @@ static int soulDepthTextureWidth;
 static int soulDepthTextureHeight;
 static qboolean soulCopyErrorReported;
 static qboolean soulDrawErrorReported;
-static qboolean soulDepthErrorReported;
 static GLint soulSceneSampler = -1;
 static GLint soulTimeUniform = -1;
 static GLint soulResolutionUniform = -1;
@@ -74,11 +73,7 @@ static GLint soulDepthSampler = -1;
 static GLint soulHasDepthUniform = -1;
 static GLint soulBloomUniform = -1;
 static GLint soulSSRUniform = -1;
-static GLint soulRTQualityUniform = -1;
 static GLint soulSunShaftsUniform = -1;
-static GLint soulShadowsUniform = -1;
-static GLint soulShadowStrengthUniform = -1;
-static GLint soulShadowSoftnessUniform = -1;
 static qboolean soulAPIReady;
 static qboolean soulTriedInit;
 
@@ -164,11 +159,7 @@ static qboolean GL_SoulnessInit( void )
 		"uniform float uHasDepth;\n"
 		"uniform float uBloom;\n"
 		"uniform float uSSR;\n"
-		"uniform float uRTQuality;\n"
 		"uniform float uSunShafts;\n"
-		"uniform float uShadows;\n"
-		"uniform float uShadowStrength;\n"
-		"uniform float uShadowSoftness;\n"
 		"varying vec2 vTexCoord;\n"
 		"vec3 bloomSample(vec2 uv) {\n"
 		" vec3 c = texture2D(uScene, uv).rgb;\n"
@@ -200,9 +191,8 @@ static qboolean GL_SoulnessInit( void )
 		"  bloom += bloomSample(vTexCoord + vec2(-bloomStep.x, bloomStep.y)) * 0.075;\n"
 		" }\n"
 		" if (uHasDepth > 0.5) {\n"
-		"  if (uShadows > 0.001) {\n"
 		"  float depth = texture2D(uDepth, vTexCoord).r;\n"
-		"  vec2 px = (1.0 + clamp(uShadowSoftness, 0.0, 2.0) * 0.75) / max(uResolution, vec2(1.0));\n"
+		"  vec2 px = 1.0 / max(uResolution, vec2(1.0));\n"
 		"  float occ = 0.0;\n"
 		"  float bias = max(0.00035, depth * 0.0015);\n"
 		"  occ += max(depth - texture2D(uDepth, vTexCoord + vec2(px.x, 0.0)).r - bias, 0.0);\n"
@@ -221,8 +211,7 @@ static qboolean GL_SoulnessInit( void )
 		"  occ += 0.5 * max(depth - texture2D(uDepth, vTexCoord - vec2(0.0, wide.y)).r - bias, 0.0);\n"
 		"  float depthFade = 1.0 - smoothstep(0.92, 0.9995, depth);\n"
 		"  float aoAmount = clamp((occ / max(depth, 0.15)) * 5.0, 0.0, 0.34);\n"
-		"  ao = 1.0 - depthFade * aoAmount * clamp(uShadowStrength, 0.0, 1.0);\n"
-		"  }\n"
+		"  ao = 1.0 - depthFade * aoAmount;\n"
 		"  if (uSSR > 0.001) {\n"
 		"   vec2 px = 1.0 / max(uResolution, vec2(1.0));\n"
 		"   float dl = texture2D(uDepth, vTexCoord - vec2(px.x, 0.0)).r;\n"
@@ -239,28 +228,24 @@ static qboolean GL_SoulnessInit( void )
 		"   vec2 reflectedDir = reflect(viewIncident, viewNormal).xy;\n"
 		"   if (length(reflectedDir) < 0.0001) reflectedDir = vec2(gradient.x, -gradient.y);\n"
 		"   vec2 rayDir = normalize(reflectedDir + vec2(0.00001, 0.00001));\n"
-		"   float quality = clamp(uRTQuality, 0.0, 2.0);\n"
 		"   float maxDistance = mix(0.018, 0.085, clamp(1.0 - depth, 0.0, 1.0));\n"
-		"   maxDistance *= mix(0.75, 1.35, quality * 0.5);\n"
 		"   vec2 hitUV = vTexCoord;\n"
 		"   float hitConfidence = 0.0;\n"
 		"   float hitDistance = 0.0;\n"
 		"   float travel = 0.0;\n"
-		"   float raySteps = mix(12.0, 32.0, quality * 0.5);\n"
-		"   for (int i = 1; i <= 32; i++) {\n"
-		"    if (float(i) > raySteps) break;\n"
-		"    travel = maxDistance * (float(i) / raySteps);\n"
+		"   for (int i = 1; i <= 12; i++) {\n"
+		"    travel = maxDistance * (float(i) / 12.0);\n"
 		"    vec2 sampleUV = vTexCoord + rayDir * travel;\n"
 		"    if (sampleUV.x > px.x && sampleUV.y > px.y && sampleUV.x < 1.0 - px.x && sampleUV.y < 1.0 - px.y) {\n"
 		"     float sampleDepth = texture2D(uDepth, sampleUV).r;\n"
 		"     float depthDelta = abs(sampleDepth - depth);\n"
-		"     float candidate = 1.0 - smoothstep(mix(0.0025, 0.0010, quality * 0.5), mix(0.040, 0.018, quality * 0.5), depthDelta);\n"
+		"     float candidate = 1.0 - smoothstep(0.0015, 0.035, depthDelta);\n"
 		"     if (candidate > hitConfidence) { hitConfidence = candidate; hitUV = sampleUV; hitDistance = travel; }\n"
 		"    }\n"
 		"   }\n"
-		"   float edgeMask = smoothstep(0.00001, 0.0010, edge) * (1.0 - smoothstep(0.92, 0.9995, depth));\n"
+		"   float edgeMask = smoothstep(0.00015, 0.008, edge);\n"
 		"   float distanceFade = 1.0 - smoothstep(maxDistance * 0.75, maxDistance, hitDistance);\n"
-		"   float reflectionStrength = clamp(uSSR, 0.0, 1.0) * mix(0.42, 0.60, quality * 0.5);\n"
+		"   float reflectionStrength = clamp(uSSR, 0.0, 1.0) * 0.54;\n"
 		"   reflection = texture2D(uScene, hitUV).rgb * edgeMask * hitConfidence * distanceFade * reflectionStrength;\n"
 		"  }\n"
 		" }\n"
@@ -336,11 +321,7 @@ static qboolean GL_SoulnessInit( void )
 	soulHasDepthUniform = soulGetUniformLocation( soulProgram, "uHasDepth" );
 	soulBloomUniform = soulGetUniformLocation( soulProgram, "uBloom" );
 	soulSSRUniform = soulGetUniformLocation( soulProgram, "uSSR" );
-	soulRTQualityUniform = soulGetUniformLocation( soulProgram, "uRTQuality" );
 	soulSunShaftsUniform = soulGetUniformLocation( soulProgram, "uSunShafts" );
-	soulShadowsUniform = soulGetUniformLocation( soulProgram, "uShadows" );
-	soulShadowStrengthUniform = soulGetUniformLocation( soulProgram, "uShadowStrength" );
-	soulShadowSoftnessUniform = soulGetUniformLocation( soulProgram, "uShadowSoftness" );
 	return true;
 }
 
@@ -458,12 +439,6 @@ void GL_SoulnessApply( void )
 	pglBindTexture( GL_TEXTURE_2D, oldDepthTextureBinding );
 #endif
 
-	if( hasDepth < 0.5f && r_soulness_ssr.value > 0.0f && depthError != GL_NO_ERROR && !soulDepthErrorReported )
-	{
-		gEngfuncs.Con_Printf( S_WARN "Soulness: SSR depth copy unavailable (OpenGL error 0x%04X); reflections need a readable depth buffer.\\n", depthError );
-		soulDepthErrorReported = true;
-	}
-
 	if( glError != GL_NO_ERROR )
 	{
 		if( !soulCopyErrorReported )
@@ -493,11 +468,7 @@ void GL_SoulnessApply( void )
 	soulUniform1f( soulHasDepthUniform, hasDepth );
 	soulUniform1f( soulBloomUniform, bound( 0.0f, r_soulness_bloom.value, 1.5f ));
 	soulUniform1f( soulSSRUniform, bound( 0.0f, r_soulness_ssr.value, 1.0f ));
-	soulUniform1f( soulRTQualityUniform, bound( 0.0f, r_soulness_rt_quality.value, 2.0f ));
 	soulUniform1f( soulSunShaftsUniform, bound( 0.0f, r_soulness_sunshafts.value, 1.5f ));
-	soulUniform1f( soulShadowsUniform, r_soulness_shadows.value > 0.0f ? 1.0f : 0.0f );
-	soulUniform1f( soulShadowStrengthUniform, bound( 0.0f, r_soulness_shadow_strength.value, 1.0f ));
-	soulUniform1f( soulShadowSoftnessUniform, bound( 0.0f, r_soulness_shadow_softness.value, 2.0f ));
 	soulUniform1f( soulTimeUniform, gp_cl ? gp_cl->time : 0.0f );
 	soulUniform2f( soulResolutionUniform, (float)viewport[2], (float)viewport[3] );
 
@@ -547,7 +518,6 @@ void GL_SoulnessShutdown( void )
 	soulDepthTextureHeight = 0;
 	soulCopyErrorReported = false;
 	soulDrawErrorReported = false;
-	soulDepthErrorReported = false;
 	soulSceneSampler = -1;
 	soulTimeUniform = -1;
 	soulResolutionUniform = -1;
@@ -556,9 +526,6 @@ void GL_SoulnessShutdown( void )
 	soulBloomUniform = -1;
 	soulSSRUniform = -1;
 	soulSunShaftsUniform = -1;
-	soulShadowsUniform = -1;
-	soulShadowStrengthUniform = -1;
-	soulShadowSoftnessUniform = -1;
 	soulAPIReady = false;
 	soulTriedInit = false;
 }

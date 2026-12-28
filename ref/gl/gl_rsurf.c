@@ -801,9 +801,6 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 	if( surf->dlightframe == tr.framecount && dynamic )
 		R_AddDynamicLights( surf, sample_size, smax, tmax );
 
-	float ambientHemi = bound( 0.0f, surf->plane->normal[2] * 0.5f + 0.5f, 1.0f );
-	float ambientFill = r_soulness_ambient.value ? bound( 0.0f, r_soulness_ambient_strength.value, 1.0f ) * ( r_soulness_ambient_ground.value + ( r_soulness_ambient_sky.value - r_soulness_ambient_ground.value ) * ambientHemi ) : 0.0f;
-
 	for( int t = 0; t < tmax; t++ )
 	{
 		for( int s = 0; s < smax; s++ )
@@ -822,10 +819,6 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 					float ft = t * litwater_scale;
 					t = Q_max( Q_rint( ft ), litwater_minlight );
 				}
-
-				// Add subtle hemisphere ambient without replacing baked lightmaps.
-				if( ambientFill > 0.0f )
-					t += Q_rint( ambientFill * 192.0f );
 
 				if( t > 1023 )
 					t = 1023;
@@ -995,8 +988,6 @@ static GLint r_waterShaderFogExp2;
 static GLint r_waterShaderFogEnabled;
 static GLint r_waterShaderBaseSampler;
 static GLint r_waterShaderPatternSampler;
-static GLint r_waterShaderSunDir;
-static GLint r_waterShaderSunStrength;
 static qboolean r_waterShaderAttempted;
 
 static void GL_WaterShaderMatrixToArray( const matrix4x4 in, GLfloat out[16] )
@@ -1032,9 +1023,7 @@ static GLhandleARB GL_WaterShaderCompile( GLenum type, const GLcharARB *source )
 static qboolean GL_WaterShaderInit( void )
 {
 	static const GLcharARB vertexSource[] =
-		"#ifdef GL_ES\n"
 		"precision highp float;\n"
-		"#endif\n"
 		"attribute vec3 aPosition;\n"
 		"attribute vec2 aTexCoord;\n"
 		"uniform mat4 uProjection;\n"
@@ -1042,22 +1031,13 @@ static qboolean GL_WaterShaderInit( void )
 		"uniform float uTime;\n"
 		"uniform float uWaveHeight;\n"
 		"uniform float uRipples;\n"
-		"uniform vec3 uSunDir;\n"
-		"varying vec3 vViewPosition;\n"
-		"varying vec3 vViewNormal;\n"
-		"varying vec3 vLightDir;\n"
 		"varying vec2 vTexCoord;\n"
 		"varying vec2 vPatternCoord;\n"
 		"varying float vEyeDepth;\n"
 		"void main() {\n"
 		" vec3 pos = aPosition;\n"
-		" float phase1 = uTime * 3.9269908 + (pos.y + pos.x) * 0.02454369;\n"
-		" float phase2 = pos.x * 0.12271845 + uTime * 4.196971 - pos.y * 0.02454369;\n"
-		" float w1 = sin(phase1) * 8.0 + 8.0;\n"
-		" float w2 = (sin(phase2) * 8.0 + 8.0) * 0.8;\n"
-		" float dHdx = (cos(phase1) * 0.19634952 + cos(phase2) * 0.78539808) * uWaveHeight;\n"
-		" float dHdy = (cos(phase1) * 0.19634952 - cos(phase2) * 0.15707962) * uWaveHeight;\n"
-		" vec3 waveNormal = vec3(-dHdx, -dHdy, 1.0);\n"
+		" float w1 = sin(uTime * 3.9269908 + (pos.y + pos.x) * 0.02454369) * 8.0 + 8.0;\n"
+		" float w2 = (sin(pos.x * 5.0 * 0.02454369 + uTime * 4.196971 - pos.y * 0.02454369) * 8.0 + 8.0) * 0.8;\n"
 		" pos.z += (w1 + w2) * uWaveHeight;\n"
 		" vec2 uv = aTexCoord;\n"
 		" if (uRipples < 0.5) {\n"
@@ -1067,16 +1047,11 @@ static qboolean GL_WaterShaderInit( void )
 		" vTexCoord = uv * (1.0 / 64.0);\n"
 		" vPatternCoord = vTexCoord * 1.5 + vec2(uTime * 0.018, -uTime * 0.013);\n"
 		" vec4 eye = uModelView * vec4(pos, 1.0);\n"
-		" vViewPosition = eye.xyz;\n"
-		" vViewNormal = normalize(gl_NormalMatrix * waveNormal);\n"
-		" vLightDir = normalize(gl_NormalMatrix * uSunDir);\n"
 		" vEyeDepth = abs(eye.z);\n"
 		" gl_Position = uProjection * eye;\n"
 		"}\n";
 	static const GLcharARB fragmentSource[] =
-		"#ifdef GL_ES\n"
 		"precision mediump float;\n"
-		"#endif\n"
 		"uniform sampler2D uBaseTexture;\n"
 		"uniform sampler2D uWaterPattern;\n"
 		"uniform float uTime;\n"
@@ -1085,10 +1060,6 @@ static qboolean GL_WaterShaderInit( void )
 		"uniform float uFogDensity;\n"
 		"uniform float uFogExp2;\n"
 		"uniform float uFogEnabled;\n"
-		"uniform float uSunStrength;\n"
-		"varying vec3 vViewPosition;\n"
-		"varying vec3 vViewNormal;\n"
-		"varying vec3 vLightDir;\n"
 		"varying vec2 vTexCoord;\n"
 		"varying vec2 vPatternCoord;\n"
 		"varying float vEyeDepth;\n"
@@ -1098,13 +1069,6 @@ static qboolean GL_WaterShaderInit( void )
 		" float detail = dot(pattern.rgb, vec3(0.299, 0.587, 0.114));\n"
 		" float shimmer = 0.5 + 0.5 * sin((vTexCoord.x + vTexCoord.y) * 18.0 + uTime * 2.0);\n"
 		" vec3 rgb = base.rgb * (0.86 + 0.14 * detail) + vec3(0.12 * detail * shimmer);\n"
-		" vec3 N = normalize(vViewNormal + vec3((pattern.rg - vec2(0.5)) * 0.22, 0.0));\n"
-		" vec3 V = normalize(-vViewPosition);\n"
-		" vec3 L = normalize(vLightDir);\n"
-		" vec3 H = normalize(L + V);\n"
-		" float specular = pow(max(dot(N, H), 0.0), 96.0);\n"
-		" float fresnel = 0.22 + 0.78 * pow(1.0 - max(dot(N, V), 0.0), 5.0);\n"
-		" rgb += vec3(1.0, 0.91, 0.74) * specular * fresnel * uSunStrength * (0.18 + 0.82 * detail);\n"
 		" if (uFogEnabled > 0.5) {\n"
 		"  float d = uFogDensity * vEyeDepth;\n"
 		"  float fog = (uFogExp2 > 0.5) ? exp(-(d * d)) : exp(-d);\n"
@@ -1125,8 +1089,6 @@ static qboolean GL_WaterShaderInit( void )
 		return false;
 
 	r_waterShaderTexture = GL_LoadTexture( "gfx/water_shader.tga", NULL, 0, 0 );
-	if( !r_waterShaderTexture )
-		r_waterShaderTexture = tr.grayTexture;
 	if( !r_waterShaderTexture )
 		return false;
 
@@ -1177,8 +1139,6 @@ static qboolean GL_WaterShaderInit( void )
 	r_waterShaderFogEnabled = pglGetUniformLocationARB( program, "uFogEnabled" );
 	r_waterShaderBaseSampler = pglGetUniformLocationARB( program, "uBaseTexture" );
 	r_waterShaderPatternSampler = pglGetUniformLocationARB( program, "uWaterPattern" );
-	r_waterShaderSunDir = pglGetUniformLocationARB( program, "uSunDir" );
-	r_waterShaderSunStrength = pglGetUniformLocationARB( program, "uSunStrength" );
 
 	return true;
 }
@@ -1204,7 +1164,7 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	qboolean hasVBO = GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT );
 	qboolean fogEnabled = glState.isFogEnabled;
 
-	if( !r_watershader.value && r_soulness_water_sun.value <= 0.0f )
+	if( !r_watershader.value || glConfig.context != CONTEXT_TYPE_GLES_2_X )
 		return false;
 
 	if( !GL_WaterShaderInit() )
@@ -1236,8 +1196,6 @@ static qboolean GL_WaterShaderDraw( msurface_t *warp, qboolean reverse, qboolean
 	pglUniform1fARB( r_waterShaderWaveHeight, waveHeight );
 	pglUniform1fARB( r_waterShaderRipples, ripples ? 1.0f : 0.0f );
 	pglUniform1fARB( r_waterShaderAlpha, alpha );
-	pglUniform3fARB( r_waterShaderSunDir, -0.30f, 0.24f, 0.92f );
-	pglUniform1fARB( r_waterShaderSunStrength, bound( 0.0f, r_soulness_water_sun.value, 2.0f ));
 	pglUniform3fARB( r_waterShaderFogColor, RI.fogColor[0], RI.fogColor[1], RI.fogColor[2] );
 	pglUniform1fARB( r_waterShaderFogDensity, RI.fogDensity );
 	pglUniform1fARB( r_waterShaderFogExp2, FBitSet( gp_host->features, ENGINE_QUAKE_COMPATIBLE ) ? 1.0f : 0.0f );
