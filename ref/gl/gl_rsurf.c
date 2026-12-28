@@ -4192,17 +4192,21 @@ void R_DrawWorld( void )
 
 #if XASH_WIN32 && !XASH_GLES
 	static int last_sun_hour = -1;
+	static float last_sun_daytime = -1.0f;
 	float sunHour = 12.0f;
 	vec3_t sunDirection, sunColor;
 	float sunIntensity;
-	if( r_sun_daytime.value > 0.0f )
+	R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, &sunHour );
+	if( last_sun_daytime < 0.0f )
 	{
-		R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, &sunHour );
-		if( last_sun_hour != (int)sunHour )
-		{
-			last_sun_hour = (int)sunHour;
-			GL_RebuildLightmaps();
-		}
+		last_sun_daytime = r_sun_daytime.value;
+		last_sun_hour = (int)sunHour;
+	}
+	else if( last_sun_daytime != r_sun_daytime.value || last_sun_hour != (int)sunHour )
+	{
+		last_sun_daytime = r_sun_daytime.value;
+		last_sun_hour = (int)sunHour;
+		GL_RebuildLightmaps();
 	}
 #endif
 
