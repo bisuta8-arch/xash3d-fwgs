@@ -74,7 +74,6 @@ static GLint soulHasDepthUniform = -1;
 static GLint soulBloomUniform = -1;
 static GLint soulSSRUniform = -1;
 static GLint soulSunShaftsUniform = -1;
-	soulGIUniform = -1;
 static GLint soulGIUniform = -1;
 static qboolean soulAPIReady;
 static qboolean soulTriedInit;
