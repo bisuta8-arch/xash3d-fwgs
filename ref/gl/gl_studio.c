@@ -34,6 +34,9 @@ typedef struct
 
 // never gonna change, just shut up const warning
 CVAR_DEFINE_AUTO( r_shadows, "0", 0, "draw ugly shadows" );
+CVAR_DEFINE_AUTO( r_soulness_fresnel, "1", FCVAR_GLCONFIG, "enable Soulness Fresnel reflections on studio models" );
+CVAR_DEFINE_AUTO( r_soulness_fresnel_power, "5.0", FCVAR_GLCONFIG, "Soulness studio Fresnel angle response power" );
+CVAR_DEFINE_AUTO( r_soulness_fresnel_strength, "1.0", FCVAR_GLCONFIG, "Soulness studio Fresnel reflection strength" );
 
 static const vec3_t hullcolor[8] =
 {
@@ -181,6 +184,7 @@ static GLint studioPBRHasEmissive=-1;
 static GLint studioPBRHasNormal=-1, studioPBRHasRoughness=-1, studioPBRHasMetalness=-1, studioPBRHasAO=-1, studioPBRHasORM=-1;
 static GLint studioPBRHasSpecular=-1, studioPBRHasGlossiness=-1;
 static GLint studioPBREnvMapSampler=-1, studioPBRHasEnvMap=-1, studioPBREnvMapStrength=-1;
+static GLint studioPBRFresnelEnabled=-1, studioPBRFresnelPower=-1, studioPBRFresnelStrength=-1;
 static GLint studioPBRLightDir=-1, studioPBRSunStrength=-1, studioPBRSunLight=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
@@ -237,6 +241,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;"
+		"uniform float uFresnelEnabled;uniform float uFresnelPower;uniform float uFresnelStrength;"
 		"uniform vec3 uLightDir;uniform float uSunStrength;uniform float uSunLight;"
 		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;varying vec3 vLightDir;"
 		"void main(){vec4 a=texture2D(uAlbedo,vTexCoord);vec3 N=normalize(vViewNormal);"
@@ -253,8 +258,10 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 sheen=F0*f*(0.10+(1.0-r)*0.55);"
 		"vec3 envReflection=vec3(0.0);if(uHasEnvMap>0.5){vec3 R=reflect(normalize(vViewPosition),N);"
 		"vec2 envUV=vec2(atan(R.z,R.x)*0.15915494+0.5,asin(clamp(R.y,-1.0,1.0))*0.31830989+0.5);"
-		"vec3 envColor=texture2D(uEnvMap,envUV).rgb;float envFresnel=pow(1.0-max(dot(N,V),0.0),5.0);"
-		"envReflection=envColor*F0*(0.15+envFresnel*0.85)*uEnvMapStrength*(1.0-r*0.65);}"
+		"vec3 envColor=texture2D(uEnvMap,envUV).rgb;"
+		"float envFresnel=pow(1.0-max(dot(N,V),0.0),max(uFresnelPower,0.001));"
+		"float fresnelWeight=mix(0.15,0.15+envFresnel*0.85,uFresnelEnabled);"
+		"envReflection=envColor*F0*fresnelWeight*uEnvMapStrength*(1.0-r*0.65)*uFresnelStrength;}"
 		"vec3 L=normalize(vLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
 		"float sunPower=mix(96.0,6.0,r*r);float sunSpec=pow(max(dot(N,H),0.0),sunPower)*ndotl;"
 		"vec3 sunF=F0+(1.0-F0)*pow(1.0-max(dot(V,H),0.0),5.0);"
@@ -285,6 +292,9 @@ static qboolean R_StudioPBRInit( void )
 	studioPBREnvMapSampler=studioPBRGetUniformLocation(studioPBRProgram,"uEnvMap");
 	studioPBRHasEnvMap=studioPBRGetUniformLocation(studioPBRProgram,"uHasEnvMap");
 	studioPBREnvMapStrength=studioPBRGetUniformLocation(studioPBRProgram,"uEnvMapStrength");
+	studioPBRFresnelEnabled=studioPBRGetUniformLocation(studioPBRProgram,"uFresnelEnabled");
+	studioPBRFresnelPower=studioPBRGetUniformLocation(studioPBRProgram,"uFresnelPower");
+	studioPBRFresnelStrength=studioPBRGetUniformLocation(studioPBRProgram,"uFresnelStrength");
 	studioPBREmissiveSampler=studioPBRGetUniformLocation(studioPBRProgram,"uEmissive");
 	studioPBRHasNormal=studioPBRGetUniformLocation(studioPBRProgram,"uHasNormal");
 	studioPBRHasRoughness=studioPBRGetUniformLocation(studioPBRProgram,"uHasRoughness");
@@ -392,6 +402,9 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasEnvMap,envmap?1.0f:0.0f);
 	studioPBRUniform1i(studioPBREnvMapSampler,envmapUnit>=0?envmapUnit:8);
 	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,r_soulness_envmap.value,2.0f));
+	studioPBRUniform1f(studioPBRFresnelEnabled,r_soulness_fresnel.value>0.0f?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRFresnelPower,bound(0.1f,r_soulness_fresnel_power.value,10.0f));
+	studioPBRUniform1f(studioPBRFresnelStrength,bound(0.0f,r_soulness_fresnel_strength.value,2.0f));
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
 	studioPBRUniform3f(studioPBRLightDir,-g_studio.lightvec[0],-g_studio.lightvec[1],-g_studio.lightvec[2]);
@@ -412,6 +425,7 @@ void R_StudioPBRShutdown( void )
 	studioPBRRoughnessSampler=studioPBRMetalnessSampler=studioPBRAOSampler=-1;
 	studioPBRHasNormal=studioPBRHasRoughness=studioPBRHasMetalness=studioPBRHasAO=studioPBRHasORM=-1;
 	studioPBREnvMapSampler=studioPBRHasEnvMap=studioPBREnvMapStrength=-1;
+	studioPBRFresnelEnabled=studioPBRFresnelPower=studioPBRFresnelStrength=-1;
 	studioPBRHasSpecular=studioPBRHasGlossiness=studioPBRHasEmissive=-1;
 	studioPBRLightDir=studioPBRSunStrength=studioPBRSunLight=-1;
 	studioPBREmissiveSampler=-1;
