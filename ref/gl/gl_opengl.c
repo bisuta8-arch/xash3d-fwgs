@@ -54,6 +54,7 @@ CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR mat
 CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "studio material environment-map reflection strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
 CVAR_DEFINE_AUTO( r_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sunlight on studio models (0-1)" );
+CVAR_DEFINE_AUTO( r_sun_allowed, "0", FCVAR_GLCONFIG, "enable directional sunlight on BSP world surfaces (0-1)" );
 CVAR_DEFINE_AUTO( r_studio_bump_reflection, "0", FCVAR_GLCONFIG, "enable normal-map-driven environment reflections on studio models (0-1)" );
 CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple simulation is" );
 CVAR_DEFINE_AUTO( r_ripple_spawntime, "0.1", FCVAR_GLCONFIG, "how fast new ripples spawn" );
@@ -1292,6 +1293,7 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_envmap );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_sun );
 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sun );
+	gEngfuncs.Cvar_RegisterVariable( &r_sun_allowed );
 	gEngfuncs.Cvar_RegisterVariable( &r_studio_bump_reflection );
 	gEngfuncs.Cvar_RegisterVariable( &r_ripple_updatetime );
 	gEngfuncs.Cvar_RegisterVariable( &r_ripple_spawntime );
