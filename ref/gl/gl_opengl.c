@@ -55,7 +55,61 @@ CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "studio material envir
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
 CVAR_DEFINE_AUTO( r_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sunlight on studio models (0-1)" );
 CVAR_DEFINE_AUTO( r_sun_allowed, "0", FCVAR_GLCONFIG, "enable directional sunlight on BSP world surfaces (0-1)" );
+#if XASH_WIN32 && !XASH_GLES
+CVAR_DEFINE_AUTO( r_sun_daytime, "0", FCVAR_GLCONFIG, "enable Soulness dynamic day/night sun cycle" );
+CVAR_DEFINE_AUTO( r_sun_daytime_speed, "1.0", FCVAR_GLCONFIG, "day/night cycle speed in game hours per real minute" );
+CVAR_DEFINE_AUTO( r_sun_daytime_time, "12.0", FCVAR_GLCONFIG, "starting time of day (0-24 hours)" );
+CVAR_DEFINE_AUTO( r_sun_daytime_intensity, "1.0", FCVAR_GLCONFIG, "dynamic daytime sun intensity multiplier" );
+#endif
 CVAR_DEFINE_AUTO( r_studio_bump_reflection, "0", FCVAR_GLCONFIG, "enable normal-map-driven environment reflections on studio models (0-1)" );
+#if XASH_WIN32 && !XASH_GLES
+/*
+ * Soulness day/night sun state shared by BSP lightmap generation and studio PBR.
+ * r_sun_daytime_time is the starting hour; speed is game-hours per real minute.
+ */
+void R_SunDaytimeGet( vec3_t direction, vec3_t color, float *intensity, float *hour )
+{
+	static double startTime = -1.0;
+	double now = gEngfuncs.pfnTime();
+	float h, elevation, angle, strength, warm;
+	if( startTime < 0.0 )
+		startTime = now;
+
+	if( r_sun_daytime.value <= 0.0f )
+	{
+		VectorSet( direction, -0.35f, -0.25f, 0.90f );
+		VectorNormalize( direction );
+		VectorSet( color, 1.0f, 0.92f, 0.78f );
+		if( intensity ) *intensity = 1.0f;
+		if( hour ) *hour = 12.0f;
+		return;
+	}
+
+	h = r_sun_daytime_time.value + (float)((now - startTime) * r_sun_daytime_speed.value / 60.0);
+	h = h - floorf( h / 24.0f ) * 24.0f;
+	angle = (h - 6.0f) * 0.261799388f;
+	elevation = sinf( angle );
+	strength = bound( 0.0f, elevation, 1.0f );
+	strength *= bound( 0.0f, r_sun_daytime_intensity.value, 4.0f );
+
+	VectorSet( direction, -cosf( angle ) * 0.72f, -sinf( angle * 0.5f ) * 0.35f, max( 0.015f, elevation ));
+	VectorNormalize( direction );
+
+	/* Warm sunrise/sunset, neutral daylight. */
+	warm = 1.0f - bound( 0.0f, (h - 6.0f) / 2.0f, 1.0f );
+	if( h >= 16.0f && h < 18.0f )
+		warm = bound( 0.0f, (h - 16.0f) / 2.0f, 1.0f );
+	if( h < 6.0f || h >= 18.0f )
+		warm = 1.0f;
+	color[0] = 1.0f;
+	color[1] = 1.0f - 0.16f * warm;
+	color[2] = 1.0f - 0.38f * warm;
+
+	if( intensity ) *intensity = strength;
+	if( hour ) *hour = h;
+}
+#endif
+
 CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple simulation is" );
 CVAR_DEFINE_AUTO( r_ripple_spawntime, "0.1", FCVAR_GLCONFIG, "how fast new ripples spawn" );
 CVAR_DEFINE_AUTO( r_large_lightmaps, "0", FCVAR_GLCONFIG|FCVAR_LATCH, "enable larger lightmap atlas textures (might break custom renderer mods)" );
@@ -1294,6 +1348,12 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_sun );
 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sun );
 	gEngfuncs.Cvar_RegisterVariable( &r_sun_allowed );
+#if XASH_WIN32 && !XASH_GLES
+	gEngfuncs.Cvar_RegisterVariable( &r_sun_daytime );
+	gEngfuncs.Cvar_RegisterVariable( &r_sun_daytime_speed );
+	gEngfuncs.Cvar_RegisterVariable( &r_sun_daytime_time );
+	gEngfuncs.Cvar_RegisterVariable( &r_sun_daytime_intensity );
+#endif
 	gEngfuncs.Cvar_RegisterVariable( &r_studio_bump_reflection );
 	gEngfuncs.Cvar_RegisterVariable( &r_ripple_updatetime );
 	gEngfuncs.Cvar_RegisterVariable( &r_ripple_spawntime );
