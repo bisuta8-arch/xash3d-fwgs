@@ -265,7 +265,7 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 sunF=F0+(1.0-F0)*pow(1.0-max(dot(V,H),0.0),5.0);"
 		"vec3 sun=sunF*sunSpec*uSunStrength*uSunLight*vec3(1.0,0.94,0.82);"
 		"vec3 emissive=texture2D(uEmissive,vTexCoord).rgb*uHasEmissive;"
-		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+sheen+sun+emissive,a.a*vLighting.a);}";
+		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+sheen+sun+envReflection+emissive,a.a*vLighting.a);}";
 	GLuint vs,fs; GLint linked=GL_FALSE;
 	if(studioPBRTriedInit) return studioPBRProgram!=0;
 	studioPBRTriedInit=true;
@@ -382,7 +382,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 static void R_StudioPBREnd( void )
 {
 	studioPBRUseProgram(studioPBROldProgram);
-	GL_SelectTexture(GL_MaxTextureUnits()>8?8:7);GL_CleanUpTextureUnits(1);
+	GL_SelectTexture(GL_MaxTextureUnits()>9?9:(GL_MaxTextureUnits()>8?8:7));GL_CleanUpTextureUnits(1);
 }
 void R_StudioPBRShutdown( void )
 {
