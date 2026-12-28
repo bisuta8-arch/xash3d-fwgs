@@ -797,6 +797,34 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 	else
 		memset( r_blocklights, 0, sizeof( uint ) * size * 3 );
 
+	// Add a subtle directional sun contribution to BSP lightmaps.
+	// This is evaluated while lightmaps are built, preserving the fixed-function path.
+	if( r_sun_allowed.value > 0.0f && surf->plane )
+	{
+		vec3_t sunNormal;
+		const vec3_t sunDirection = { -0.35f, -0.25f, 0.90f };
+		float sunAmount;
+
+		VectorCopy( surf->plane->normal, sunNormal );
+		if( FBitSet( surf->flags, SURF_PLANEBACK ))
+			VectorNegate( sunNormal, sunNormal );
+
+		sunAmount = DotProduct( sunNormal, sunDirection );
+		if( sunAmount > 0.0f )
+		{
+			int sunR = Q_rint( 2400.0f * sunAmount * bound( 0.0f, r_sun_allowed.value, 1.0f ));
+			int sunG = Q_rint( 2200.0f * sunAmount * bound( 0.0f, r_sun_allowed.value, 1.0f ));
+			int sunB = Q_rint( 1850.0f * sunAmount * bound( 0.0f, r_sun_allowed.value, 1.0f ));
+
+			for( int i = 0; i < size; i++ )
+			{
+				r_blocklights[i * 3 + 0] += sunR;
+				r_blocklights[i * 3 + 1] += sunG;
+				r_blocklights[i * 3 + 2] += sunB;
+			}
+		}
+	}
+
 	// add all the dynamic lights
 	if( surf->dlightframe == tr.framecount && dynamic )
 		R_AddDynamicLights( surf, sample_size, smax, tmax );
