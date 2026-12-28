@@ -845,6 +845,7 @@ extern convar_t r_soulness_godrays_weight;
 extern convar_t	r_soulness_pbr;
 extern convar_t	r_soulness_envmap;
 extern convar_t	r_soulness_studio_sun;
+extern convar_t	r_studio_sun;
 void R_StudioPBRShutdown( void );
 extern convar_t r_ripple_updatetime;
 extern convar_t r_ripple_spawntime;
