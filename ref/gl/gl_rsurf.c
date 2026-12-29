@@ -2904,6 +2904,7 @@ free all vbo data
 */
 void R_ClearVBO( void )
 {
+	R_BSPFreePBRMaps();
 	for( vboarray_t *vbo = vbos.arraylist; vbo; vbo = vbo->next )
 		pglDeleteBuffersARB( 1, &vbo->glindex );
 
@@ -3055,6 +3056,56 @@ setup multitexture mode before drawing VBOs
 if tex is NULL, load texture by number
 ==============
 */
+/* BSP PBR material maps are cached by the base GL texture id. */
+#define BSP_PBR_MAP_COUNT 8
+static int bsp_pbr_maps[MAX_TEXTURES][BSP_PBR_MAP_COUNT];
+static qboolean bsp_pbr_maps_checked[MAX_TEXTURES];
+static const char *bsp_pbr_suffixes[BSP_PBR_MAP_COUNT] =
+{
+	"ao", "normal", "roughness", "specular",
+	"glossiness", "metalness", "emissive", "orm"
+};
+
+static void R_BSPLoadPBRMaps( texture_t *tex )
+{
+	char mapname[128], texname[128], path[256];
+	int base;
+
+	if( !tex || !WORLDMODEL || !Mod_AllowMaterials() )
+		return;
+
+	base = tex->gl_texturenum;
+	if( base <= 0 || base >= MAX_TEXTURES || bsp_pbr_maps_checked[base] )
+		return;
+
+	bsp_pbr_maps_checked[base] = true;
+	COM_FileBase( WORLDMODEL->name, mapname, sizeof( mapname ) );
+	COM_FileBase( tex->name, texname, sizeof( texname ) );
+
+	for( int i = 0; i < BSP_PBR_MAP_COUNT; i++ )
+	{
+		if( !R_SearchForTextureReplacement( path, sizeof( path ), WORLDMODEL->name,
+			"materials/%s/%s_%s.tga", mapname, texname, bsp_pbr_suffixes[i] ))
+			continue;
+
+		bsp_pbr_maps[base][i] = GL_LoadTexture( path, NULL, 0, i == 1 ? TF_NORMALMAP : 0 );
+	}
+}
+
+static void R_BSPFreePBRMaps( void )
+{
+	for( int i = 1; i < MAX_TEXTURES; i++ )
+	{
+		for( int j = 0; j < BSP_PBR_MAP_COUNT; j++ )
+		{
+			if( bsp_pbr_maps[i][j] )
+				GL_FreeTexture( bsp_pbr_maps[i][j] );
+		}
+	}
+	memset( bsp_pbr_maps, 0, sizeof( bsp_pbr_maps ) );
+	memset( bsp_pbr_maps_checked, 0, sizeof( bsp_pbr_maps_checked ) );
+}
+
 static texture_t *R_SetupVBOTexture( texture_t *tex, int number )
 {
 	if( mtst.skiptexture )
@@ -3062,6 +3113,9 @@ static texture_t *R_SetupVBOTexture( texture_t *tex, int number )
 
 	if( !tex )
 		tex = R_TextureAnim( WORLDMODEL->textures[number] );
+
+	if( r_soulness_bsp_pbr.value > 0.0f )
+		R_BSPLoadPBRMaps( tex );
 
 	if( r_detailtextures.value && tex->dt_texturenum && mtst.tmu_dt != -1 )
 	{
