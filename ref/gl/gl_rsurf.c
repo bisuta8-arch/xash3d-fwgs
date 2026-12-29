@@ -3202,7 +3202,8 @@ static qboolean R_BSPPBRInit( void )
 	if(!ok){bspPBRDeleteProgram(bspPBRProgram);bspPBRProgram=0;return false;}
 	bspPBRBase=bspPBRGetUniform(bspPBRProgram,"uBase");bspPBRLightmap=bspPBRGetUniform(bspPBRProgram,"uLM");
 	bspPBRNormal=bspPBRGetUniform(bspPBRProgram,"uNormal");bspPBRAO=bspPBRGetUniform(bspPBRProgram,"uAO");
-	bspPBRHasNormal=bspPBRGetUniform(bspPBRProgram,"uHasNormal");bspPBRHasAO=bspPBRGetUniform(bspPBRProgram,"uHasAO");\n\tbspPBROverbright=bspPBRGetUniform(bspPBRProgram,"uOverbright");
+	bspPBRHasNormal=bspPBRGetUniform(bspPBRProgram,"uHasNormal");bspPBRHasAO=bspPBRGetUniform(bspPBRProgram,"uHasAO");
+	bspPBROverbright=bspPBRGetUniform(bspPBRProgram,"uOverbright");
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&bspPBROldProgram);bspPBRUseProgram(bspPBRProgram);
 	bspPBRUniform1i(bspPBRBase,0);bspPBRUniform1i(bspPBRLightmap,1);
 	bspPBRUniform1i(bspPBRNormal,2);bspPBRUniform1i(bspPBRAO,3);bspPBRUseProgram(bspPBROldProgram);
