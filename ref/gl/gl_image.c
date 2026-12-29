@@ -1404,7 +1404,7 @@ int GL_LoadTextureArray( const char **names, int flags )
 	// count layers (g-cont. this is pontentially unsafe loop)
 	uint numLayers = 0;
 	uint i;
-	for( i = 0; i < glConfig.max_2d_texture_layers && ( *names[i] != '\0' ); i++ )
+	for( i = 0; i < glConfig.max_2d_texture_layers && ( *names[faceCount] != '\0' ); i++ )
 		numLayers++;
 	name[0] = '\0';
 
@@ -1415,7 +1415,7 @@ int GL_LoadTextureArray( const char **names, int flags )
 	int ret = 0;
 	for( i = 0; i < numLayers - 1; i++ )
 	{
-		COM_FileBase( names[i], basename, sizeof( basename ));
+		COM_FileBase( names[faceCount], basename, sizeof( basename ));
 		ret = Q_snprintf( &name[len], sizeof( name ) - len, "%s|", basename );
 
 		if( ret == -1 )
@@ -1424,7 +1424,7 @@ int GL_LoadTextureArray( const char **names, int flags )
 		len += ret;
 	}
 
-	COM_FileBase( names[i], basename, sizeof( basename ));
+	COM_FileBase( names[faceCount], basename, sizeof( basename ));
 	ret = Q_snprintf( &name[len], sizeof( name ) - len, "%s[%i]", basename, numLayers );
 
 	if( ret == -1 )
@@ -1444,7 +1444,7 @@ int GL_LoadTextureArray( const char **names, int flags )
 	{
 		size_t srcsize, dstsize, mipsize;
 
-		rgbdata_t *src = gEngfuncs.FS_LoadImage( names[i], NULL, 0 );
+		rgbdata_t *src = gEngfuncs.FS_LoadImage( names[faceCount], NULL, 0 );
 		if( !src ) break; // coldn't find layer
 
 		if( pic )
@@ -1452,20 +1452,20 @@ int GL_LoadTextureArray( const char **names, int flags )
 			// mixed mode: DXT + RGB
 			if( pic->type != src->type )
 			{
-				gEngfuncs.Con_Printf( S_ERROR "%s: mismatch image format for %s and %s\n", __func__, names[0], names[i] );
+				gEngfuncs.Con_Printf( S_ERROR "%s: mismatch image format for %s and %s\n", __func__, names[0], names[faceCount] );
 				break;
 			}
 
 			// different mipcount
 			if( pic->numMips != src->numMips )
 			{
-				gEngfuncs.Con_Printf( S_ERROR "%s: mismatch mip count for %s and %s\n", __func__, names[0], names[i] );
+				gEngfuncs.Con_Printf( S_ERROR "%s: mismatch mip count for %s and %s\n", __func__, names[0], names[faceCount] );
 				break;
 			}
 
 			if( pic->encode != src->encode )
 			{
-				gEngfuncs.Con_Printf( S_ERROR "%s: mismatch custom encoding for %s and %s\n", __func__, names[0], names[i] );
+				gEngfuncs.Con_Printf( S_ERROR "%s: mismatch custom encoding for %s and %s\n", __func__, names[0], names[faceCount] );
 				break;
 			}
 
@@ -1475,7 +1475,7 @@ int GL_LoadTextureArray( const char **names, int flags )
 
 			if( pic->size != src->size )
 			{
-				gEngfuncs.Con_Printf( S_ERROR "%s: mismatch image size for %s and %s\n", __func__, names[0], names[i] );
+				gEngfuncs.Con_Printf( S_ERROR "%s: mismatch image size for %s and %s\n", __func__, names[0], names[faceCount] );
 				break;
 			}
 		}
@@ -1553,7 +1553,7 @@ int GL_LoadCubemap( const char **names, int flags )
 
 	for( int i = 0; i < 6; i++ )
 	{
-		if( !names[i] || !names[i][0] )
+		if( !names[faceCount] || !names[faceCount][0] )
 			return 0;
 	}
 
@@ -1569,9 +1569,10 @@ int GL_LoadCubemap( const char **names, int flags )
 	rgbdata_t *pic = NULL;
 	size_t faceSize = 0;
 
-	for( int i = 0; i < 6; i++ )
+	int faceCount;
+	for( faceCount = 0; faceCount < 6; faceCount++ )
 	{
-		rgbdata_t *src = gEngfuncs.FS_LoadImage( names[i], NULL, 0 );
+		rgbdata_t *src = gEngfuncs.FS_LoadImage( names[faceCount], NULL, 0 );
 		if( !src )
 			break;
 
@@ -1579,7 +1580,7 @@ int GL_LoadCubemap( const char **names, int flags )
 		{
 			if( src->width != src->height )
 			{
-				gEngfuncs.Con_Printf( S_ERROR "%s: cubemap face must be square: %s\n", __func__, names[i] );
+				gEngfuncs.Con_Printf( S_ERROR "%s: cubemap face must be square: %s\n", __func__, names[faceCount] );
 				gEngfuncs.FS_FreeImage( src );
 				break;
 			}
@@ -1594,7 +1595,7 @@ int GL_LoadCubemap( const char **names, int flags )
 		{
 			if( pic->type != src->type || pic->numMips != src->numMips || pic->encode != src->encode )
 			{
-				gEngfuncs.Con_Printf( S_ERROR "%s: incompatible cubemap face: %s\n", __func__, names[i] );
+				gEngfuncs.Con_Printf( S_ERROR "%s: incompatible cubemap face: %s\n", __func__, names[faceCount] );
 				gEngfuncs.FS_FreeImage( src );
 				break;
 			}
@@ -1605,7 +1606,7 @@ int GL_LoadCubemap( const char **names, int flags )
 					gEngfuncs.Image_Process( &src, pic->width, pic->height, IMAGE_RESAMPLE, 0.0f );
 				else
 				{
-					gEngfuncs.Con_Printf( S_ERROR "%s: cubemap face dimensions differ: %s\n", __func__, names[i] );
+					gEngfuncs.Con_Printf( S_ERROR "%s: cubemap face dimensions differ: %s\n", __func__, names[faceCount] );
 					gEngfuncs.FS_FreeImage( src );
 					break;
 				}
@@ -1613,20 +1614,17 @@ int GL_LoadCubemap( const char **names, int flags )
 
 			if( src->size != faceSize )
 			{
-				gEngfuncs.Con_Printf( S_ERROR "%s: cubemap face size differs: %s\n", __func__, names[i] );
+				gEngfuncs.Con_Printf( S_ERROR "%s: cubemap face size differs: %s\n", __func__, names[faceCount] );
 				gEngfuncs.FS_FreeImage( src );
 				break;
 			}
 		}
 
-		size_t offset = 0;
-		memcpy( pic->buffer + faceSize * i, src->buffer, faceSize );
-		offset += src->size;
-		(void)offset;
+		memcpy( pic->buffer + faceSize * faceCount, src->buffer, faceSize );
 		gEngfuncs.FS_FreeImage( src );
 	}
 
-	if( !pic || i != 6 )
+	if( !pic || faceCount != 6 )
 	{
 		gEngfuncs.Con_Printf( S_ERROR "%s: all six cubemap faces are required\n", __func__ );
 		if( pic )
