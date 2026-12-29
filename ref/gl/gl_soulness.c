@@ -408,6 +408,108 @@ static qboolean GL_SoulnessInit( void )
 	return true;
 }
 
+/*
+ * Capture the framebuffer before a Studio mesh is submitted. The same scene
+ * textures are used by the fullscreen Soulness pass; this helper only copies
+ * and never samples from the framebuffer while it is attached for drawing.
+ */
+qboolean GL_SoulnessCaptureStudioScene( GLuint *colorTexture, GLuint *depthTexture, GLint viewport[4] )
+{
+	GLint oldActiveTexture, oldColorBinding, oldDepthBinding;
+	GLenum error = GL_NO_ERROR, depthError = GL_NO_ERROR;
+	qboolean haveDepth = false;
+
+	if( colorTexture ) *colorTexture = 0;
+	if( depthTexture ) *depthTexture = 0;
+	if( !colorTexture || !depthTexture || !viewport || !GL_Support( GL_DEPTH_TEXTURE ) ||
+		glConfig.max_teximage_units < 2 ||
+		(GL_RenderTargetsActive() ? (!GL_Support( GL_FRAMEBUFFER_BLIT_EXT ) ||
+		 tr.targets.scene.width != tr.targets.screen.width || tr.targets.scene.height != tr.targets.screen.height) :
+		 glConfig.msaasamples > 0) )
+		return false;
+
+	pglGetIntegerv( GL_VIEWPORT, viewport );
+	if( viewport[2] <= 0 || viewport[3] <= 0 )
+		return false;
+
+	pglGetIntegerv( GL_ACTIVE_TEXTURE_ARB, &oldActiveTexture );
+	soulActiveTexture( GL_TEXTURE0_ARB );
+	pglGetIntegerv( GL_TEXTURE_BINDING_2D, &oldColorBinding );
+	if( !soulTexture ) pglGenTextures( 1, &soulTexture );
+	pglBindTexture( GL_TEXTURE_2D, soulTexture );
+	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+	while( pglGetError() != GL_NO_ERROR ) {}
+#if XASH_WES
+	pglCopyTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, viewport[0], viewport[1], viewport[2], viewport[3], 0 );
+	error = pglGetError();
+	if( error == GL_NO_ERROR )
+	{
+		soulTextureWidth = viewport[2];
+		soulTextureHeight = viewport[3];
+	}
+#else
+	if( soulTextureWidth != viewport[2] || soulTextureHeight != viewport[3] )
+	{
+		pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, viewport[2], viewport[3], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+		error = pglGetError();
+		if( error == GL_NO_ERROR )
+		{
+			soulTextureWidth = viewport[2];
+			soulTextureHeight = viewport[3];
+		}
+	}
+	if( error == GL_NO_ERROR )
+	{
+		pglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], viewport[2], viewport[3] );
+		error = pglGetError();
+	}
+#endif
+	if( error == GL_NO_ERROR )
+	{
+		soulActiveTexture( GL_TEXTURE1_ARB );
+		pglGetIntegerv( GL_TEXTURE_BINDING_2D, &oldDepthBinding );
+#if !XASH_WES
+		if( !soulDepthTexture ) pglGenTextures( 1, &soulDepthTexture );
+		pglBindTexture( GL_TEXTURE_2D, soulDepthTexture );
+		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+		if( soulDepthTextureWidth != viewport[2] || soulDepthTextureHeight != viewport[3] )
+		{
+			pglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, viewport[2], viewport[3], 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL );
+			depthError = pglGetError();
+			if( depthError == GL_NO_ERROR )
+			{
+				soulDepthTextureWidth = viewport[2];
+				soulDepthTextureHeight = viewport[3];
+			}
+		}
+		if( depthError == GL_NO_ERROR )
+		{
+			pglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], viewport[2], viewport[3] );
+			depthError = pglGetError();
+		}
+		haveDepth = depthError == GL_NO_ERROR;
+#else
+		depthError = GL_INVALID_OPERATION;
+#endif
+		pglBindTexture( GL_TEXTURE_2D, oldDepthBinding );
+	}
+	soulActiveTexture( GL_TEXTURE0_ARB );
+	pglBindTexture( GL_TEXTURE_2D, oldColorBinding );
+	soulActiveTexture( oldActiveTexture );
+
+	if( error != GL_NO_ERROR || !haveDepth )
+		return false;
+	*colorTexture = soulTexture;
+	*depthTexture = soulDepthTexture;
+	return true;
+}
+
 void GL_SoulnessApply( void )
 {
 	static const GLfloat quad[] = {
