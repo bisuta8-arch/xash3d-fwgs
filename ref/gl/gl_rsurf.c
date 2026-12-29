@@ -799,7 +799,7 @@ static void R_BuildLightMap( const msurface_t *surf, byte *restrict dest, int st
 
 	// Add a subtle directional sun contribution to BSP lightmaps.
 	// This is evaluated while lightmaps are built, preserving the fixed-function path.
-	if( r_sun_allowed.value > 0.0f && surf->plane )
+	if( gl_renderer.value > 0.0f && r_sun_allowed.value > 0.0f && surf->plane )
 	{
 		vec3_t sunNormal, sunDirection, sunColor;
 		float sunIntensity = 1.0f;
