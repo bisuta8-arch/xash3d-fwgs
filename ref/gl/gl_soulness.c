@@ -546,7 +546,14 @@ void GL_SoulnessApply( void )
 	soulUniform1i( soulSceneSampler, 0 );
 	soulUniform1i( soulDepthSampler, 1 );
 	soulUniform1f( soulHasDepthUniform, hasDepth );
+	#if XASH_WIN32 && !XASH_GLES
+	/* Emissive materials and additive glow sprites feed the existing bright-pass. */
+	soulUniform1f( soulBloomUniform, bound( 0.0f,
+		(r_soulness_bloom.value > r_emissive_glow.value && r_soulness_bloom.value > r_sprite_glow.value) ? r_soulness_bloom.value :
+		(r_emissive_glow.value > r_sprite_glow.value ? r_emissive_glow.value : r_sprite_glow.value), 1.5f ));
+#else
 	soulUniform1f( soulBloomUniform, bound( 0.0f, r_soulness_bloom.value, 1.5f ));
+#endif
 	soulUniform1f( soulSSRUniform, bound( 0.0f, r_soulness_ssr.value, 1.0f ));
 	soulUniform1f( soulSunShaftsUniform, bound( 0.0f, r_soulness_sunshafts.value, 1.5f ));
 	soulUniform1f( soulGIUniform, bound( 0.0f, r_soulness_gi.value, 1.5f ));
