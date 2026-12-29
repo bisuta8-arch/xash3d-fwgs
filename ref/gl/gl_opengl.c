@@ -55,6 +55,7 @@ CVAR_DEFINE_AUTO( r_soulness_godrays_decay, "0.95", FCVAR_GLCONFIG, "Soulness Go
 CVAR_DEFINE_AUTO( r_soulness_godrays_weight, "0.4", FCVAR_GLCONFIG, "Soulness God Rays sample weight" );
 #endif
 CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR material response for compatible studio models" );
+CVAR_DEFINE_AUTO( r_soulness_bsp_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR material response for BSP world surfaces" );
 CVAR_DEFINE_AUTO( r_soulness_glossiness, "0", FCVAR_GLCONFIG, "enable glossiness texture maps for studio model materials" );
 CVAR_DEFINE_AUTO( r_soulness_reflection, "0", FCVAR_GLCONFIG, "enable environment reflections on studio models (0-1)" );
 CVAR_DEFINE_AUTO( r_soulness_reflection_intensity, "0", FCVAR_GLCONFIG, "set studio model environment reflection intensity (0-3)" );
