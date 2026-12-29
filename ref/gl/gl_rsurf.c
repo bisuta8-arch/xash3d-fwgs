@@ -3226,6 +3226,30 @@ static void R_BSPPBREnd( void )
 	bspPBRUseProgram(bspPBROldProgram);GL_SelectTexture(3);pglDisable(GL_TEXTURE_2D);
 	GL_SelectTexture(2);pglDisable(GL_TEXTURE_2D);GL_SelectTexture(0);
 }
+void R_BSPPBRShutdown( void )
+{
+	if( bspPBRProgram && bspPBRDeleteProgram )
+		bspPBRDeleteProgram( bspPBRProgram );
+	bspPBRProgram = 0;
+	bspPBRTried = false;
+	bspPBRReady = false;
+	bspPBRAPITried = false;
+	bspPBRCreateShader = NULL;
+	bspPBRShaderSource = NULL;
+	bspPBRCompileShader = NULL;
+	bspPBRGetShaderiv = bspPBRGetProgramiv = NULL;
+	bspPBRDeleteShader = bspPBRDeleteProgram = NULL;
+	bspPBRCreateProgram = NULL;
+	bspPBRAttachShader = NULL;
+	bspPBRBindAttrib = NULL;
+	bspPBRLinkProgram = NULL;
+	bspPBRUseProgram = NULL;
+	bspPBRGetUniform = NULL;
+	bspPBRUniform1i = NULL;
+	bspPBRUniform1f = NULL;
+	bspPBRBase = bspPBRLightmap = bspPBRNormal = bspPBRAO = -1;
+	bspPBRHasNormal = bspPBRHasAO = bspPBROverbright = -1;
+}
 
 static texture_t *R_SetupVBOTexture( texture_t *tex, int number )
 {
