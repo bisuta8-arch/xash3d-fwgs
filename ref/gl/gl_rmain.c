@@ -1163,6 +1163,146 @@ static void R_NudgePresent( void )
 #endif // XASH_WIN32
 
 /*
+================
+R_RenderHEVInspection
+
+Render one client-owned studio entity into the independent HEV target,
+then composite it over the completed HUD/UI frame. This is deliberately
+not routed through R_RenderFrame/R_RenderScene.
+================
+*/
+void R_RenderHEVInspection( const hev_inspection_params_t *params )
+{
+#if !XASH_GLES
+	static ref_instance_t savedRI;
+	ref_instance_t *saved = &savedRI;
+	glstate_t savedGLState;
+	gl_rendertarget_t *target;
+	cl_entity_t preview;
+	vec3_t center;
+	GLint old_fbo, old_matrix_mode, old_viewport[4], old_active_texture, old_program = 0;
+	GLfloat old_projection[16], old_modelview[16];
+	qboolean old_modelview_identity;
+	float distance;
+	int x, y, width, height;
+
+	if( !params || !params->active || !params->entity || !params->entity->model )
+		return;
+
+	if( !GL_EnsureHEVInspectionTarget() )
+		return;
+
+	target = GL_GetHEVInspectionTarget();
+	if( !target )
+		return;
+
+	// GL_CreateRenderTarget binds framebuffer zero while allocating. Restore
+	// the active 2D destination before taking the state snapshot.
+	if( GL_RenderTargetsActive() )
+		pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.screen.fbo );
+	else
+		pglBindFramebuffer( GL_FRAMEBUFFER, 0 );
+
+	*saved = RI;
+	savedGLState = glState;
+	old_modelview_identity = tr.modelviewIdentity;
+
+	pglGetIntegerv( GL_FRAMEBUFFER_BINDING, &old_fbo );
+	pglGetIntegerv( GL_MATRIX_MODE, &old_matrix_mode );
+	pglGetIntegerv( GL_VIEWPORT, old_viewport );
+	pglGetIntegerv( GL_ACTIVE_TEXTURE, &old_active_texture );
+	pglGetFloatv( GL_PROJECTION_MATRIX, old_projection );
+	pglGetFloatv( GL_MODELVIEW_MATRIX, old_modelview );
+
+#if defined(GL_CURRENT_PROGRAM)
+	if( GL_Support( GL_SHADER_GLSL100_EXT ))
+	{
+		pglGetIntegerv( GL_CURRENT_PROGRAM, &old_program );
+		pglUseProgramObjectARB( 0 );
+	}
+#endif
+
+	pglPushAttrib( GL_ALL_ATTRIB_BITS );
+
+	// Center the model around its bounds so rotation is around its visual center.
+	VectorAdd( params->entity->model->mins, params->entity->model->maxs, center );
+	VectorScale( center, 0.5f, center );
+
+	preview = *params->entity;
+	preview.player = 0;
+	preview.curstate.movetype = MOVETYPE_NONE;
+	preview.curstate.rendermode = kRenderNormal;
+	preview.curstate.renderfx = kRenderFxNone;
+	preview.curstate.renderamt = 255;
+	preview.curstate.scale = 1.0f;
+	preview.curstate.sequence = 0;
+	preview.curstate.frame = 0;
+	preview.curstate.framerate = 1.0f;
+	preview.curstate.animtime = gpGlobals->time;
+	VectorSet( preview.origin, -center[0], -center[1], -center[2] );
+	VectorCopy( preview.origin, preview.curstate.origin );
+	VectorSet( preview.angles, params->pitch, params->yaw, 0.0f );
+	VectorCopy( preview.angles, preview.curstate.angles );
+
+	// Isolated menu-style pass: no world, viewmodel, entity list or events.
+	memset( &RI, 0, sizeof( RI ));
+	RI.rvp.flags = 0;
+	RI.rvp.viewentity = 0;
+	RI.rvp.viewport[0] = RI.rvp.viewport[1] = 0;
+	RI.rvp.viewport[2] = target->width;
+	RI.rvp.viewport[3] = target->height;
+	RI.rvp.fov_x = RI.rvp.fov_y = 35.0f;
+
+	distance = bound( 48.0f, params->distance, 1024.0f );
+	VectorSet( RI.rvp.vieworigin, distance, 0.0f, 0.0f );
+	VectorSet( RI.rvp.viewangles, 0.0f, 180.0f, 0.0f );
+
+	r_hev_inspection_active = true;
+	R_SetupFrustum();
+	R_SetupGL( true );
+	pglEnable( GL_DEPTH_TEST );
+	pglDepthMask( GL_TRUE );
+	pglDisable( GL_FOG );
+	pglClearColor( 0.035f, 0.045f, 0.060f, 1.0f );
+	pglClearDepth( 1.0 );
+	pglClear( GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT );
+	R_DrawStudioModelPreview( &preview );
+	r_hev_inspection_active = false;
+
+	// Restore the main view and all state before drawing the preview texture.
+	RI = *saved;
+	pglPopAttrib();
+	pglBindFramebuffer( GL_FRAMEBUFFER, old_fbo );
+	pglViewport( old_viewport[0], old_viewport[1], old_viewport[2], old_viewport[3] );
+	pglMatrixMode( GL_PROJECTION );
+	pglLoadMatrixf( old_projection );
+	pglMatrixMode( GL_MODELVIEW );
+	pglLoadMatrixf( old_modelview );
+	pglMatrixMode( old_matrix_mode );
+	pglActiveTexture( old_active_texture );
+#if defined(GL_CURRENT_PROGRAM)
+	if( GL_Support( GL_SHADER_GLSL100_EXT ))
+		pglUseProgramObjectARB( old_program );
+#endif
+	glState = savedGLState;
+	tr.modelviewIdentity = old_modelview_identity;
+
+	// Default to a large square panel on the right side of the screen.
+	width = params->width;
+	height = params->height;
+	x = params->x;
+	y = params->y;
+	if( width <= 0 || height <= 0 )
+	{
+		width = height = Q_min( gpGlobals->height * 0.78f, gpGlobals->width * 0.46f );
+		x = gpGlobals->width - width - Q_max( 16, gpGlobals->width / 40 );
+		y = ( gpGlobals->height - height ) / 2;
+	}
+	GL_CompositeHEVInspectionTarget( x, y, width, height );
+#endif
+}
+
+/*
 ===============
 R_EndFrame
 ===============
