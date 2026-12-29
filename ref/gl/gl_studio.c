@@ -330,7 +330,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if((!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!godRaysLight
+	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!godRaysLight
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)||basetex<=0||!R_StudioPBRInit())
@@ -1641,7 +1641,7 @@ static void R_StudioSetupLighting( alight_t *plight )
 	g_studio.ambientlight = plight->ambientlight;
 #if XASH_WIN32 && !XASH_GLES
 	// Add a restrained solar ambient fill without replacing the engine light estimate.
-	if( r_sun_ambient.value > 0.0f )
+	if( gl_renderer.value > 0.0f && r_sun_ambient.value > 0.0f )
 	{
 		vec3_t sunDirection, sunColor;
 		float sunIntensity = 1.0f;
