@@ -324,7 +324,11 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
+	#if XASH_WIN32 && !XASH_GLES
+	if((!r_soulness_pbr.value&&!r_soulness_studio_sun.value&&!r_soulness_envmap.value&&!r_cubemap_reflection.value&&!r_studio_bump_reflection.value&&!godRaysLight&&!r_emissive_glow.value)||basetex<=0||!R_StudioPBRInit())
+#else
 	if((!r_soulness_pbr.value&&!r_soulness_studio_sun.value&&!r_soulness_envmap.value&&!r_cubemap_reflection.value&&!r_studio_bump_reflection.value&&!godRaysLight)||basetex<=0||!R_StudioPBRInit())
+#endif
 		return false;
 
 	n=R_StudioGetPBRTexture(basetex,STUDIO_PBR_NORMAL);
@@ -335,6 +339,11 @@ static qboolean R_StudioPBRBegin( int basetex )
 	spec=R_StudioGetPBRTexture(basetex,STUDIO_PBR_SPECULAR);
 	gloss=R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS);
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
+#if XASH_WIN32 && !XASH_GLES
+	/* On Windows, emissive maps are an explicit opt-in feature. */
+	if( r_emissive_glow.value <= 0.001f )
+		emissive = 0;
+#endif
 
 	/* Unit 8 is preferred; fall back to unit 7 on hardware with 8 units.
 	 * In that fallback, glossiness is temporarily omitted to avoid a sampler conflict. */
