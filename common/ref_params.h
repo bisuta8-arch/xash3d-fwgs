@@ -104,4 +104,19 @@ typedef struct ref_viewpass_s
 	int		flags;		// if !=0 nothing is drawn by the engine except clientDraw functions
 } ref_viewpass_t;
 
+/*
+ * Optional client-to-renderer data for an isolated HEV suit inspection view.
+ * The entity is owned by the client DLL and remains valid for the duration
+ * of the callback. Screen rectangle values are in window pixels.
+ */
+typedef struct hev_inspection_params_s
+{
+	int active;
+	struct cl_entity_s *entity;
+	float yaw;
+	float pitch;
+	float distance;
+	int x, y, width, height;
+} hev_inspection_params_t;
+
 #endif//REF_PARAMS_H
