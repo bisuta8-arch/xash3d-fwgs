@@ -1305,6 +1305,11 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 		x = gpGlobals->width - width - Q_max( 16, gpGlobals->width / 40 );
 		y = ( gpGlobals->height - height ) / 2;
 	}
+	if( !GL_RenderTargetsActive() )
+	{
+		x += tr.offset_x;
+		y += tr.offset_y;
+	}
 	GL_CompositeHEVInspectionTarget( x, y, width, height );
 #endif
 }
