@@ -847,6 +847,7 @@ extern convar_t r_soulness_godrays_weight;
 #endif
 extern convar_t	r_soulness_pbr;
 extern convar_t	r_soulness_envmap;
+extern convar_t	r_studio_reflection;
 extern convar_t	r_cubemap_reflection;
 extern convar_t	r_soulness_studio_sun;
 extern convar_t	r_studio_sun;
