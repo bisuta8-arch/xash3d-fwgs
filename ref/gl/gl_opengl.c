@@ -1,5 +1,6 @@
 
 #include "gl_local.h"
+#include "soulness/soulness_core.h"
 #if XASH_GL4ES
 #include "gl4es/include/gl4esinit.h"
 #include "gl4es/include/gl4eshint.h"
@@ -1209,11 +1210,13 @@ void GL_InitExtensions( void )
 	R_RenderInfo( true );
 
 	tr.framecount = tr.visframecount = 1;
+	GL_SoulnessInit();
 	glw_state.initialized = true;
 }
 
 void GL_ClearExtensions( void )
 {
+	GL_SoulnessShutdown();
 	// now all extensions are disabled
 	memset( glConfig.extension, 0, sizeof( glConfig.extension ));
 	glw_state.initialized = false;
