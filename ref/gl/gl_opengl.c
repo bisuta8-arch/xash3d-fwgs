@@ -1312,6 +1312,7 @@ void GL_ClearExtensions( void )
 	GL_WaterShaderReset();
 	GL_SoulnessShutdown();
 	R_StudioPBRShutdown();
+	R_BSPPBRShutdown();
 
 	// now all extensions are disabled
 	memset( glConfig.extension, 0, sizeof( glConfig.extension ));
