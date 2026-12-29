@@ -76,6 +76,7 @@ static GLint soulSSRUniform = -1;
 static GLint soulSunShaftsUniform = -1;
 static GLint soulGIUniform = -1;
 #if XASH_WIN32 && !XASH_GLES
+static GLint soulFlashlightUniform = -1;
 static GLint soulGodRaysUniform = -1;
 static GLint soulGodRaysIntensityUniform = -1;
 static GLint soulGodRaysDensityUniform = -1;
@@ -169,6 +170,9 @@ static qboolean GL_SoulnessInit( void )
 		"uniform float uSSR;\n"
 		"uniform float uSunShafts;\n"
 		"uniform float uGI;\n"
+#if XASH_WIN32 && !XASH_GLES
+		"uniform float uFlashlight;\n"
+#endif
 		"uniform float uGodRays;\n"
 		"uniform float uGodRaysIntensity;\n"
 		"uniform float uGodRaysDensity;\n"
@@ -208,6 +212,13 @@ static qboolean GL_SoulnessInit( void )
 		" }\n"
 		" if (uHasDepth > 0.5) {\n"
 		"  float depth = texture2D(uDepth, vTexCoord).r;\n"
+#if XASH_WIN32 && !XASH_GLES
+		"  float flashlightCone = 1.0 - smoothstep(0.055, 0.24, length(vTexCoord - vec2(0.5, 0.5)));\n"
+		"  float flashlightDepth = 1.0 - smoothstep(0.35, 0.995, depth);\n"
+		"  vec3 flashlight = src.rgb * flashlightCone * flashlightDepth * clamp(uFlashlight, 0.0, 1.0) * 0.65;\n"
+#else
+		"  vec3 flashlight = vec3(0.0);\n"
+#endif
 		"  vec2 px = 1.0 / max(uResolution, vec2(1.0));\n"
 		"  float occ = 0.0;\n"
 		"  float bias = max(0.00035, depth * 0.0015);\n"
@@ -337,7 +348,7 @@ static qboolean GL_SoulnessInit( void )
 		"  sunShafts = shaftSum * 0.1 * clamp(uSunShafts, 0.0, 1.5);\n"
 		" }\n"
 		" float grain = fract(sin(dot(gl_FragCoord.xy + uResolution * (uTime * 0.0001), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;\n"
-		" vec3 color = cold * vignette * ao + bloom * clamp(uBloom, 0.0, 1.5) + gi + reflection + vec3(0.92, 0.84, 0.68) * sunShafts + godRays + vec3(grain * 0.012);\n"
+		" vec3 color = cold * vignette * ao + bloom * clamp(uBloom, 0.0, 1.5) + gi + reflection + flashlight + vec3(0.92, 0.84, 0.68) * sunShafts + godRays + vec3(grain * 0.012);\n"
 		" gl_FragColor = vec4(color, src.a);\n"
 		"}\n";
 	GLuint vertex, fragment;
@@ -396,6 +407,7 @@ static qboolean GL_SoulnessInit( void )
 	soulSunShaftsUniform = soulGetUniformLocation( soulProgram, "uSunShafts" );
 	soulGIUniform = soulGetUniformLocation( soulProgram, "uGI" );
 #if XASH_WIN32 && !XASH_GLES
+	soulFlashlightUniform = soulGetUniformLocation( soulProgram, "uFlashlight" );
 	soulGodRaysUniform = soulGetUniformLocation( soulProgram, "uGodRays" );
 	soulGodRaysIntensityUniform = soulGetUniformLocation( soulProgram, "uGodRaysIntensity" );
 	soulGodRaysDensityUniform = soulGetUniformLocation( soulProgram, "uGodRaysDensity" );
@@ -556,6 +568,7 @@ void GL_SoulnessApply( void )
 	soulUniform1f( soulSunShaftsUniform, bound( 0.0f, r_soulness_sunshafts.value, 1.5f ));
 #if XASH_WIN32 && !XASH_GLES
 	soulUniform1f( soulGIUniform, r_soulness_rt.value ? bound( 0.0f, r_soulness_gi.value, 1.5f ) : 0.0f );
+	soulUniform1f( soulFlashlightUniform, hasDepth > 0.5f ? bound( 0.0f, r_soulness_flashlight.value, 1.0f ) : 0.0f );
 #else
 	soulUniform1f( soulGIUniform, bound( 0.0f, r_soulness_gi.value, 1.5f ));
 #endif
@@ -623,6 +636,9 @@ void GL_SoulnessShutdown( void )
 	soulBloomUniform = -1;
 	soulSSRUniform = -1;
 	soulSunShaftsUniform = -1;
+#if XASH_WIN32 && !XASH_GLES
+	soulFlashlightUniform = -1;
+#endif
 	soulAPIReady = false;
 	soulTriedInit = false;
 }
