@@ -43,6 +43,8 @@ CVAR_DEFINE_AUTO( r_soulness, "0", FCVAR_GLCONFIG, "enable Soulness full-scene a
 CVAR_DEFINE_AUTO( r_soulness_bloom, "0", FCVAR_GLCONFIG, "Soulness bright-pass bloom strength (0 disables, 1.0 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_ssr, "0", FCVAR_GLCONFIG, "Soulness screen-space reflection approximation (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_ssr_intensity, "1", FCVAR_GLCONFIG, "Soulness screen-space reflection intensity (0-3)" );
+CVAR_DEFINE_AUTO( r_soulness_studio_ssr, "0", FCVAR_GLCONFIG, "enable screen-space reflections on opaque studio models" );
+CVAR_DEFINE_AUTO( r_soulness_studio_ssr_intensity, "1", FCVAR_GLCONFIG, "studio model screen-space reflection intensity (0-3)" );
 CVAR_DEFINE_AUTO( r_soulness_sunshafts, "0", FCVAR_GLCONFIG, "Soulness screen-space sun shafts strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_gi, "0", FCVAR_GLCONFIG, "Soulness depth-aware screen-space indirect lighting and color bleeding (0 disables)" );
 #if XASH_WIN32 && !XASH_GLES
@@ -1344,6 +1346,8 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_bloom );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_ssr );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_ssr_intensity );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_ssr );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_ssr_intensity );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_sunshafts );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_gi );
 #if XASH_WIN32 && !XASH_GLES
