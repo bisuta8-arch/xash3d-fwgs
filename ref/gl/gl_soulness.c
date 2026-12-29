@@ -419,7 +419,7 @@ void GL_SoulnessApply( void )
 	GLenum glError, depthError;
 	GLboolean depthTest, blend, cull, scissor;
 
-	if( !r_soulness.value || !GL_SoulnessInit() )
+	if( gl_renderer.value <= 0.0f || !r_soulness.value || !GL_SoulnessInit() )
 		return;
 
 	pglGetIntegerv( GL_VIEWPORT, viewport );
