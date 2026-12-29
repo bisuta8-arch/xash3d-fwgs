@@ -1186,8 +1186,8 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	vec3_t center, extents;
 	GLint old_fbo, old_matrix_mode, old_viewport[4], old_active_texture, old_program = 0;
 	GLfloat old_projection[16], old_modelview[16];
-	qboolean old_modelview_identity;
-	float distance;
+	qboolean old_modelview_identity, old_flip_viewmodel;
+	float old_blend, distance;
 	int x, y, width, height;
 
 	if( !params || !params->active || !params->entity || !params->entity->model )
@@ -1210,6 +1210,8 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	*saved = RI;
 	savedGLState = glState;
 	old_modelview_identity = tr.modelviewIdentity;
+	old_flip_viewmodel = tr.fFlipViewModel;
+	old_blend = tr.blend;
 
 	pglGetIntegerv( GL_FRAMEBUFFER_BINDING, &old_fbo );
 	pglGetIntegerv( GL_MATRIX_MODE, &old_matrix_mode );
@@ -1293,6 +1295,8 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 #endif
 	glState = savedGLState;
 	tr.modelviewIdentity = old_modelview_identity;
+	tr.fFlipViewModel = old_flip_viewmodel;
+	tr.blend = old_blend;
 
 	// Default to a large square panel on the right side of the screen.
 	width = params->width;
