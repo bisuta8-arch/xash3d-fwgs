@@ -3211,15 +3211,20 @@ static qboolean R_BSPPBRInit( void )
 }
 static qboolean R_BSPPBRBegin( texture_t *tex )
 {
-	int base, normal, ao;
+	int base, normal, ao, orm;
 	if(!tex||!r_soulness_bsp_pbr.value||r_lightmap->value||mtst.details_enabled||!R_BSPPBRInit())return false;
 	base=tex->gl_texturenum;if(base<=0||base>=MAX_TEXTURES)return false;
-	normal=bsp_pbr_maps[base][1];ao=bsp_pbr_maps[base][0];if(!normal&&!ao)return false;
+	normal=bsp_pbr_maps[base][1];
+	ao=bsp_pbr_maps[base][0];
+	orm=bsp_pbr_maps[base][7];
+	if(!normal&&!ao&&!orm)return false;
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&bspPBROldProgram);
-	GL_Bind(2,normal?normal:tr.whiteTexture);GL_Bind(3,ao?ao:tr.whiteTexture);
+	GL_Bind(2,normal?normal:tr.whiteTexture);
+	/* ORM takes priority; standalone AO remains the fallback. */
+	GL_Bind(3,orm?orm:(ao?ao:tr.whiteTexture));
 	GL_SelectTexture(2);pglEnable(GL_TEXTURE_2D);GL_SelectTexture(3);pglEnable(GL_TEXTURE_2D);
 	bspPBRUseProgram(bspPBRProgram);bspPBRUniform1f(bspPBRHasNormal,normal?1.0f:0.0f);
-	bspPBRUniform1f(bspPBRHasAO,ao?1.0f:0.0f);bspPBRUniform1f(bspPBROverbright,gl_overbright.value?2.0f:1.0f);GL_SelectTexture(0);return true;
+	bspPBRUniform1f(bspPBRHasAO,(orm||ao)?1.0f:0.0f);bspPBRUniform1f(bspPBROverbright,gl_overbright.value?2.0f:1.0f);GL_SelectTexture(0);return true;
 }
 static void R_BSPPBREnd( void )
 {
