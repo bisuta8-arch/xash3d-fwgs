@@ -182,8 +182,9 @@ static GLint studioPBRHasNormal=-1, studioPBRHasRoughness=-1, studioPBRHasMetaln
 static GLint studioPBRHasSpecular=-1, studioPBRHasGlossiness=-1;
 static GLint studioPBREnvMapSampler=-1, studioPBRHasEnvMap=-1, studioPBREnvMapStrength=-1;
 static GLint studioPBRLightDir=-1, studioPBRSunStrength=-1, studioPBRSunLight=-1;
+static GLint studioPBRGI=-1, studioPBRSkyColor=-1, studioPBRGroundColor=-1;
 static GLint studioPBRSunColor=-1, studioPBRSunIntensity=-1, studioPBRSunReflections=-1;
-static GLint studioPBRGodRaysLight=-1;
+static GLint studioPBRGodRaysLight=-1;studioPBRGI=studioPBRSkyColor=studioPBRGroundColor=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
 
@@ -239,7 +240,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;"
-		"uniform vec3 uLightDir;uniform vec3 uSunColor;uniform float uSunStrength;uniform float uSunLight;uniform float uSunIntensity;uniform float uSunReflections;uniform float uGodRaysLight;"
+		"uniform vec3 uLightDir;uniform vec3 uSkyColor;uniform vec3 uGroundColor;uniform float uGI;uniform vec3 uSunColor;uniform float uSunStrength;uniform float uSunLight;uniform float uSunIntensity;uniform float uSunReflections;uniform float uGodRaysLight;"
 		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;varying vec3 vLightDir;"
 		"void main(){vec4 a=texture2D(uAlbedo,vTexCoord);vec3 N=normalize(vViewNormal);"
 		"if(uHasNormal>0.5){vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);"
@@ -250,7 +251,9 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 orm=texture2D(uORM,vTexCoord).rgb;float r=mix(0.68,texture2D(uRoughness,vTexCoord).r,uHasRoughness);r=mix(r,orm.g,uHasORM);r=mix(r,1.0-texture2D(uGlossiness,vTexCoord).r,uHasGlossiness);"
 		"float metal=texture2D(uMetalness,vTexCoord).r*uHasMetalness;metal=mix(metal,orm.b,uHasORM);"
 		"float ao=mix(1.0,texture2D(uAO,vTexCoord).r,uHasAO);ao=mix(ao,orm.r,uHasORM);"
-		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);vec3 V=normalize(-vViewPosition);"
+		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);"
+		"float hemiFactor=clamp(N.y*0.5+0.5,0.0,1.0);vec3 hemiGI=mix(uGroundColor,uSkyColor,hemiFactor);"
+		"vec3 hemiDiffuse=a.rgb*hemiGI*clamp(uGI,0.0,1.5)*0.22;vec3 V=normalize(-vViewPosition);"
 		"float f=pow(1.0-max(dot(N,V),0.0),5.0);vec3 F0=mix(vec3(0.04),a.rgb,metal);F0*=mix(vec3(1.0),texture2D(uSpecular,vTexCoord).rgb,uHasSpecular);"
 		"vec3 sheen=F0*f*(0.10+(1.0-r)*0.55);"
 		"vec3 envReflection=vec3(0.0);if(uHasEnvMap>0.5){vec3 R=reflect(normalize(vViewPosition),N);"
@@ -268,7 +271,7 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 sun=sunF*sunSpec*uSunStrength*uSunLight*uSunIntensity*uSunReflections*uSunColor;"
 		"vec3 godRaySun=a.rgb*ndotl*uGodRaysLight*uSunLight*uSunIntensity*uSunColor;"
 		"vec3 emissive=texture2D(uEmissive,vTexCoord).rgb*uHasEmissive;"
-		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+sheen+sun+godRaySun+envReflection+emissive,a.a*vLighting.a);}";
+		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+sun+godRaySun+envReflection+emissive,a.a*vLighting.a);}";
 	GLuint vs,fs; GLint linked=GL_FALSE;
 	if(studioPBRTriedInit) return studioPBRProgram!=0;
 	studioPBRTriedInit=true;
@@ -306,6 +309,9 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRSunStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSunStrength");
 	studioPBRSunLight=studioPBRGetUniformLocation(studioPBRProgram,"uSunLight");
 	studioPBRGodRaysLight=studioPBRGetUniformLocation(studioPBRProgram,"uGodRaysLight");
+	studioPBRGI=studioPBRGetUniformLocation(studioPBRProgram,"uGI");
+	studioPBRSkyColor=studioPBRGetUniformLocation(studioPBRProgram,"uSkyColor");
+	studioPBRGroundColor=studioPBRGetUniformLocation(studioPBRProgram,"uGroundColor");
 	studioPBRSunColor=studioPBRGetUniformLocation(studioPBRProgram,"uSunColor");
 	studioPBRSunIntensity=studioPBRGetUniformLocation(studioPBRProgram,"uSunIntensity");
 	studioPBRSunReflections=studioPBRGetUniformLocation(studioPBRProgram,"uSunReflections");
@@ -330,7 +336,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!godRaysLight
+	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)||basetex<=0||!R_StudioPBRInit())
@@ -436,6 +442,9 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRSunLight,bound(0.0f,g_studio.shadelight/255.0f,1.0f));
 #if XASH_WIN32 && !XASH_GLES
 	studioPBRUniform1f(studioPBRGodRaysLight,godRaysLight?bound(0.0f,r_soulness_godrays_intensity.value*r_soulness_godrays_weight.value,1.5f):0.0f);
+	studioPBRUniform1f(studioPBRGI,bound(0.0f,r_soulness_gi.value,1.5f));
+	studioPBRUniform3f(studioPBRSkyColor,0.45f,0.55f,0.70f);
+	studioPBRUniform3f(studioPBRGroundColor,0.25f,0.20f,0.16f);
 #else
 	studioPBRUniform1f(studioPBRGodRaysLight,0.0f);
 #endif
