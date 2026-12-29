@@ -82,7 +82,7 @@ void R_SunDaytimeGet( vec3_t direction, vec3_t color, float *intensity, float *h
 	if( startTime < 0.0 )
 		startTime = now;
 
-	if( r_sun_daytime.value <= 0.0f )
+	if( gl_renderer.value <= 0.0f || r_sun_daytime.value <= 0.0f )
 	{
 		VectorSet( direction, -0.35f, -0.25f, 0.90f );
 		VectorNormalize( direction );
