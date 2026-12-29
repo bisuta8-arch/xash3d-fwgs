@@ -357,6 +357,7 @@ void GL_BindSceneTarget( void );
 void GL_BindScreenTarget( void );
 void GL_BindWindowTarget( void );
 void GL_PresentScreenTarget( void );
+void GL_CompositeHEVInspectionTarget( int x, int y, int width, int height );
 qboolean GL_EnsureHEVInspectionTarget( void );
 gl_rendertarget_t *GL_GetHEVInspectionTarget( void );
 #else
@@ -539,6 +540,7 @@ void R_GammaChanged( qboolean do_reset_gamma );
 void R_BeginFrame( qboolean clearScene );
 void R_RenderFrame( const struct ref_viewpass_s *vp );
 void R_EndFrame( void );
+void R_RenderHEVInspection( const hev_inspection_params_t *params );
 void R_ClearScene( void );
 void R_GetTextureParms( int *w, int *h, int texnum );
 void R_DrawStretchPic( float x, float y, float w, float h, float s1, float t1, float s2, float t2, int texnum );
