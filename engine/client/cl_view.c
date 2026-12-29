@@ -581,6 +581,16 @@ void V_PostRender( void )
 		S_ExtraUpdate();
 	}
 
+	// Optional isolated HEV inspection viewport, composited above HUD/UI.
+	if( clgame.dllFuncs.pfnGetHEVInspectionParams && ref.dllFuncs.R_RenderHEVInspection )
+	{
+		hev_inspection_params_t params;
+		memset( &params, 0, sizeof( params ));
+		clgame.dllFuncs.pfnGetHEVInspectionParams( &params );
+		if( params.active && params.entity )
+			ref.dllFuncs.R_RenderHEVInspection( &params );
+	}
+
 	SCR_MakeScreenShot();
 	ref.dllFuncs.R_AllowFog( true );
 	Platform_SetTimer( 0.0f );
