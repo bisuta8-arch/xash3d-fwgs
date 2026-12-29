@@ -3143,7 +3143,7 @@ static bsp_pbr_uniform_i_t bspPBRUniform1i;
 static bsp_pbr_uniform_f_t bspPBRUniform1f;
 static GLuint bspPBRProgram;
 static GLint bspPBRBase, bspPBRLightmap, bspPBRNormal, bspPBRAO, bspPBRHasNormal, bspPBRHasAO, bspPBROverbright, bspPBROldProgram;
-static qboolean bspPBRTried, bspPBRReady;
+static qboolean bspPBRTried;
 
 static qboolean R_BSPPBRInit( void )
 {
@@ -3232,8 +3232,6 @@ void R_BSPPBRShutdown( void )
 		bspPBRDeleteProgram( bspPBRProgram );
 	bspPBRProgram = 0;
 	bspPBRTried = false;
-	bspPBRReady = false;
-	bspPBRAPITried = false;
 	bspPBRCreateShader = NULL;
 	bspPBRShaderSource = NULL;
 	bspPBRCompileShader = NULL;
