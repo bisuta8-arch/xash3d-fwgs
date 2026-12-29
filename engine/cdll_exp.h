@@ -15,6 +15,8 @@ GNU General Public License for more details.
 #ifndef CDLL_EXP_H
 #define CDLL_EXP_H
 
+#include "common/ref_params.h"
+
 struct tempent_s;
 struct usercmd_s;
 struct physent_s;
