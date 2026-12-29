@@ -3722,6 +3722,15 @@ void R_DrawStudioModelPreview( cl_entity_t *e )
 {
 	cl_entity_t *oldentity;
 	model_t *oldmodel;
+	double oldtime, oldframetime;
+	int oldframecount, oldrendermode;
+	qboolean oldinterpolate, oldremap;
+	float oldblend, oldgait;
+	mstudiomodel_t *oldsubmodel;
+	mstudiobodyparts_t *oldbodypart;
+	player_info_t *oldplayerinfo;
+	studiohdr_t *oldstudioheader;
+	int oldtopcolor, oldbottomcolor, oldfaceflags, oldforcefaceflags;
 
 	if( !e || !e->model || e->model->type != mod_studio )
 		return;
@@ -3732,12 +3741,48 @@ void R_DrawStudioModelPreview( cl_entity_t *e )
 
 	oldentity = RI.currententity;
 	oldmodel = RI.currentmodel;
+	oldtime = g_studio.time;
+	oldframetime = g_studio.frametime;
+	oldframecount = g_studio.framecount;
+	oldrendermode = g_studio.rendermode;
+	oldblend = g_studio.blend;
+	oldinterpolate = g_studio.interpolate;
+	oldremap = m_fDoRemap;
+	oldsubmodel = m_pSubModel;
+	oldbodypart = m_pBodyPart;
+	oldplayerinfo = m_pPlayerInfo;
+	oldstudioheader = m_pStudioHeader;
+	oldgait = m_flGaitMovement;
+	oldtopcolor = g_nTopColor;
+	oldbottomcolor = g_nBottomColor;
+	oldfaceflags = g_nFaceFlags;
+	oldforcefaceflags = g_nForceFaceFlags;
 
 	RI.currententity = e;
 	RI.currentmodel = e->model;
 
 	R_StudioSetupTimings();
 	R_StudioDrawModelInternal( e, STUDIO_RENDER );
+
+	// The preview reuses studio scratch arrays. Invalidate cached bones so
+	// the next world entity cannot reuse preview transforms.
+	g_studio.cached_numbones = 0;
+	g_studio.time = oldtime;
+	g_studio.frametime = oldframetime;
+	g_studio.framecount = oldframecount;
+	g_studio.rendermode = oldrendermode;
+	g_studio.blend = oldblend;
+	g_studio.interpolate = oldinterpolate;
+	m_fDoRemap = oldremap;
+	m_pSubModel = oldsubmodel;
+	m_pBodyPart = oldbodypart;
+	m_pPlayerInfo = oldplayerinfo;
+	m_pStudioHeader = oldstudioheader;
+	m_flGaitMovement = oldgait;
+	g_nTopColor = oldtopcolor;
+	g_nBottomColor = oldbottomcolor;
+	g_nFaceFlags = oldfaceflags;
+	g_nForceFaceFlags = oldforcefaceflags;
 
 	RI.currententity = oldentity;
 	RI.currentmodel = oldmodel;
