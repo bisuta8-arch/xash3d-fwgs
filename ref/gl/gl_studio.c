@@ -3711,6 +3711,40 @@ void R_DrawStudioModel( cl_entity_t *e )
 
 /*
 =================
+R_DrawStudioModelPreview
+
+Draw a single studio model in an isolated menu-style pass.
+The caller owns camera, matrices, framebuffer and renderer-state save/restore.
+No client studio events or viewmodel events are dispatched.
+=================
+*/
+void R_DrawStudioModelPreview( cl_entity_t *e )
+{
+	cl_entity_t *oldentity;
+	model_t *oldmodel;
+
+	if( !e || !e->model || e->model->type != mod_studio )
+		return;
+
+	// The preview must use the built-in studio path, not a client/world pass.
+	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) || FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
+		return;
+
+	oldentity = RI.currententity;
+	oldmodel = RI.currentmodel;
+
+	RI.currententity = e;
+	RI.currentmodel = e->model;
+
+	R_StudioSetupTimings();
+	R_StudioDrawModelInternal( e, STUDIO_RENDER );
+
+	RI.currententity = oldentity;
+	RI.currentmodel = oldmodel;
+}
+
+/*
+=================
 R_RunViewmodelEvents
 =================
 */
