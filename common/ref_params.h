@@ -109,6 +109,8 @@ typedef struct ref_viewpass_s
  * The entity is owned by the client DLL and remains valid for the duration
  * of the callback. Screen rectangle values are in window pixels.
  */
+struct cl_entity_s;
+
 typedef struct hev_inspection_params_s
 {
 	int active;
