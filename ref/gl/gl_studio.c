@@ -2532,7 +2532,7 @@ static void R_StudioDrawPoints( void )
 		qboolean pbrActive = false;
 		if( !r_lightmap->value && !pglIsEnabled( GL_FOG ) && R_ModelOpaque( RI.currententity->curstate.rendermode )
 			&& RI.currententity->curstate.renderfx != kRenderFxGlowShell
-			&& !FBitSet( g_nFaceFlags, STUDIO_NF_CHROME|STUDIO_NF_MASKED|STUDIO_NF_ADDITIVE ))
+			&& !FBitSet( g_nFaceFlags, STUDIO_NF_CHROME|STUDIO_NF_ADDITIVE ))
 			pbrActive = R_StudioPBRBegin( R_StudioPBRBaseTexture( pskinref[pmesh->skinref] ));
 
 		R_StudioSubmitMesh( ptricmds, pstudionorms, s, t, shellscale, 0 );
