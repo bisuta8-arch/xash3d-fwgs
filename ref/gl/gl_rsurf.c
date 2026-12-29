@@ -3094,12 +3094,19 @@ static void R_BSPLoadPBRMaps( texture_t *tex )
 
 static void R_BSPFreePBRMaps( void )
 {
+	qboolean freed[MAX_TEXTURES] = { false };
+
 	for( int i = 1; i < MAX_TEXTURES; i++ )
 	{
 		for( int j = 0; j < BSP_PBR_MAP_COUNT; j++ )
 		{
-			if( bsp_pbr_maps[i][j] )
-				GL_FreeTexture( bsp_pbr_maps[i][j] );
+			int texnum = bsp_pbr_maps[i][j];
+
+			if( texnum > 0 && texnum < MAX_TEXTURES && !freed[texnum] )
+			{
+				GL_FreeTexture( texnum );
+				freed[texnum] = true;
+			}
 		}
 	}
 	memset( bsp_pbr_maps, 0, sizeof( bsp_pbr_maps ) );
