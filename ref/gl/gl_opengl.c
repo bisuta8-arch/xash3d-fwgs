@@ -1359,6 +1359,7 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_weight );
 #endif
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_pbr );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_bsp_pbr );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_glossiness );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_reflection );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_reflection_intensity );
