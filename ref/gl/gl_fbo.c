@@ -16,6 +16,8 @@ GNU General Public License for more details.
 #include "gl_local.h"
 
 #if !XASH_GLES || !XASH_GL_STATIC
+
+static gl_rendertarget_t hev_inspection_target;
 static void GL_FreeRenderTarget( gl_rendertarget_t *target )
 {
 	if( target->fbo )
@@ -118,17 +120,52 @@ static qboolean GL_CreateRenderTarget( gl_rendertarget_t *rt, const char *name, 
 
 /*
 ================
-GL_FreeRenderTargets
+GL_EnsureHEVInspectionTarget
 
-deletes all render targets, rendering goes directly to the window afterwards
+Create a dedicated target for the HEV model preview.
+It is intentionally independent of r_scene_scale.
 ================
 */
-void GL_FreeRenderTargets( void )
+qboolean GL_EnsureHEVInspectionTarget( void )
+{
+	if( hev_inspection_target.fbo )
+		return true;
+
+	if( !GL_Support( GL_FRAMEBUFFER_OBJECT_EXT ))
+		return false;
+
+	return GL_CreateRenderTarget( &hev_inspection_target, "*hev_inspection", 512, 512, 0, RT_COLOR_TEXTURE|RT_DEPTH );
+}
+
+gl_rendertarget_t *GL_GetHEVInspectionTarget( void )
+{
+	return hev_inspection_target.fbo ? &hev_inspection_target : NULL;
+}
+
+/*
+================
+GL_FreeSceneRenderTargets
+================
+*/
+static void GL_FreeSceneRenderTargets( void )
 {
 	GL_FreeRenderTarget( &tr.targets.msaa );
 	GL_FreeRenderTarget( &tr.targets.scene );
 	GL_FreeRenderTarget( &tr.targets.screen );
 	glState.sceneTargetDrawn = false;
+}
+
+/*
+================
+GL_FreeRenderTargets
+
+Free all renderer targets, including independent preview targets.
+================
+*/
+void GL_FreeRenderTargets( void )
+{
+	GL_FreeSceneRenderTargets();
+	GL_FreeRenderTarget( &hev_inspection_target );
 }
 
 static int GL_SceneTargetSamples( void )
@@ -213,7 +250,7 @@ void GL_CheckRenderTargets( void )
 
 	if( !wanted || !GL_Support( GL_FRAMEBUFFER_OBJECT_EXT ))
 	{
-		GL_FreeRenderTargets();
+		GL_FreeSceneRenderTargets();
 		return;
 	}
 
@@ -230,7 +267,7 @@ void GL_CheckRenderTargets( void )
 		return;
 	}
 
-	GL_FreeRenderTargets();
+	GL_FreeSceneRenderTargets();
 
 	if( tr.targets.failed )
 		return;
@@ -249,7 +286,7 @@ void GL_CheckRenderTargets( void )
 	if( !GL_CreateRenderTarget( &tr.targets.scene, "*fbo_scene", scene_width, scene_height, 0, scene_flags )
 		|| !GL_CreateRenderTarget( &tr.targets.screen, "*fbo_screen", width, height, 0, RT_COLOR_TEXTURE|RT_DEPTH ))
 	{
-		GL_FreeRenderTargets();
+		GL_FreeSceneRenderTargets();
 		tr.targets.failed = true;
 		gEngfuncs.Con_Printf( S_ERROR "r_scene_scale: can't create render targets, rendering directly to the window\n" );
 		return;
