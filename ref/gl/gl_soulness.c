@@ -198,6 +198,7 @@ static qboolean GL_SoulnessInit( void )
 		" vec3 reflection = vec3(0.0);\n"
 		" float sunShafts = 0.0;\n"
 		" vec3 godRays = vec3(0.0);\n"
+		" vec3 flashlight = vec3(0.0);\n"
 		" if (uBloom > 0.001) {\n"
 		"  vec2 bloomStep = 2.0 / max(uResolution, vec2(1.0));\n"
 		"  bloom = bloomSample(vTexCoord) * 0.20;\n"
@@ -215,9 +216,7 @@ static qboolean GL_SoulnessInit( void )
 #if XASH_WIN32 && !XASH_GLES
 		"  float flashlightCone = 1.0 - smoothstep(0.055, 0.24, length(vTexCoord - vec2(0.5, 0.5)));\n"
 		"  float flashlightDepth = 1.0 - smoothstep(0.35, 0.995, depth);\n"
-		"  vec3 flashlight = src.rgb * flashlightCone * flashlightDepth * clamp(uFlashlight, 0.0, 1.0) * 0.65;\n"
-#else
-		"  vec3 flashlight = vec3(0.0);\n"
+		"  flashlight = src.rgb * flashlightCone * flashlightDepth * clamp(uFlashlight, 0.0, 1.0) * 0.65;\n"
 #endif
 		"  vec2 px = 1.0 / max(uResolution, vec2(1.0));\n"
 		"  float occ = 0.0;\n"
