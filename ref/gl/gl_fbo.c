@@ -359,7 +359,7 @@ void GL_CompositeHEVInspectionTarget( int x, int y, int width, int height )
 {
 #if !XASH_GLES
 	gl_rendertarget_t *target = GL_GetHEVInspectionTarget();
-	GLint old_fbo, old_matrix_mode, old_viewport[4], old_program = 0;
+	GLint old_fbo, old_matrix_mode, old_viewport[4], old_active_texture, old_program = 0;
 	GLfloat old_projection[16], old_modelview[16];
 	glstate_t old_glstate = glState;
 
@@ -369,6 +369,7 @@ void GL_CompositeHEVInspectionTarget( int x, int y, int width, int height )
 	pglGetIntegerv( GL_FRAMEBUFFER_BINDING, &old_fbo );
 	pglGetIntegerv( GL_MATRIX_MODE, &old_matrix_mode );
 	pglGetIntegerv( GL_VIEWPORT, old_viewport );
+	pglGetIntegerv( GL_ACTIVE_TEXTURE, &old_active_texture );
 	pglGetFloatv( GL_PROJECTION_MATRIX, old_projection );
 	pglGetFloatv( GL_MODELVIEW_MATRIX, old_modelview );
 
@@ -391,6 +392,7 @@ void GL_CompositeHEVInspectionTarget( int x, int y, int width, int height )
 	pglMatrixMode( GL_MODELVIEW );
 	pglLoadMatrixf( old_modelview );
 	pglMatrixMode( old_matrix_mode );
+	pglActiveTexture( old_active_texture );
 
 #if defined(GL_CURRENT_PROGRAM)
 	if( GL_Support( GL_SHADER_GLSL100_EXT ))
