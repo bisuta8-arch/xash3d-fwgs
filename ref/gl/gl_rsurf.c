@@ -3113,6 +3113,119 @@ static void R_BSPFreePBRMaps( void )
 	memset( bsp_pbr_maps_checked, 0, sizeof( bsp_pbr_maps_checked ) );
 }
 
+
+/* GLSL 1.20 BSP material pass: preserve albedo/lightmap, add optional normal/AO. */
+typedef GLuint (APIENTRY *bsp_pbr_cs_t)( GLenum );
+typedef void (APIENTRY *bsp_pbr_ss_t)( GLuint, GLsizei, const GLcharARB **, const GLint * );
+typedef void (APIENTRY *bsp_pbr_compile_t)( GLuint );
+typedef void (APIENTRY *bsp_pbr_get_t)( GLuint, GLenum, GLint * );
+typedef void (APIENTRY *bsp_pbr_delete_t)( GLuint );
+typedef GLuint (APIENTRY *bsp_pbr_cp_t)( void );
+typedef void (APIENTRY *bsp_pbr_attach_t)( GLuint, GLuint );
+typedef void (APIENTRY *bsp_pbr_bind_attrib_t)( GLuint, GLuint, const GLcharARB * );
+typedef void (APIENTRY *bsp_pbr_link_t)( GLuint );
+typedef void (APIENTRY *bsp_pbr_use_t)( GLuint );
+typedef GLint (APIENTRY *bsp_pbr_uniform_loc_t)( GLuint, const GLcharARB * );
+typedef void (APIENTRY *bsp_pbr_uniform_i_t)( GLint, GLint );
+typedef void (APIENTRY *bsp_pbr_uniform_f_t)( GLint, GLfloat );
+static bsp_pbr_cs_t bspPBRCreateShader;
+static bsp_pbr_ss_t bspPBRShaderSource;
+static bsp_pbr_compile_t bspPBRCompileShader;
+static bsp_pbr_get_t bspPBRGetShaderiv, bspPBRGetProgramiv;
+static bsp_pbr_delete_t bspPBRDeleteShader, bspPBRDeleteProgram;
+static bsp_pbr_cp_t bspPBRCreateProgram;
+static bsp_pbr_attach_t bspPBRAttachShader;
+static bsp_pbr_bind_attrib_t bspPBRBindAttrib;
+static bsp_pbr_link_t bspPBRLinkProgram;
+static bsp_pbr_use_t bspPBRUseProgram;
+static bsp_pbr_uniform_loc_t bspPBRGetUniform;
+static bsp_pbr_uniform_i_t bspPBRUniform1i;
+static bsp_pbr_uniform_f_t bspPBRUniform1f;
+static GLuint bspPBRProgram;
+static GLint bspPBRBase, bspPBRLightmap, bspPBRNormal, bspPBRAO, bspPBRHasNormal, bspPBRHasAO, bspPBROldProgram;
+static qboolean bspPBRTried, bspPBRReady;
+
+static qboolean R_BSPPBRInit( void )
+{
+	static const GLcharARB vsSource[] =
+		"attribute vec3 aBSPNormal;attribute vec4 aBSPTangent;"
+		"varying vec2 vUV;varying vec2 vLM;varying vec3 vN;varying vec3 vT;varying float vH;"
+		"void main(){vec4 p=gl_ModelViewMatrix*gl_Vertex;gl_Position=gl_ProjectionMatrix*p;"
+		"vUV=gl_MultiTexCoord0.xy;vLM=gl_MultiTexCoord1.xy;"
+		"vN=normalize(gl_NormalMatrix*aBSPNormal);vT=normalize(mat3(gl_ModelViewMatrix)*aBSPTangent.xyz);"
+		"vT=normalize(vT-vN*dot(vN,vT));vH=aBSPTangent.w;}";
+	static const GLcharARB fsSource[] =
+		"uniform sampler2D uBase;uniform sampler2D uLM;uniform sampler2D uNormal;uniform sampler2D uAO;"
+		"uniform float uHasNormal;uniform float uHasAO;"
+		"varying vec2 vUV;varying vec2 vLM;varying vec3 vN;varying vec3 vT;varying float vH;"
+		"void main(){vec4 a=texture2D(uBase,vUV);vec3 N=normalize(vN);"
+		"if(uHasNormal>0.5){vec3 B=normalize(cross(N,normalize(vT)))*vH;"
+		"vec3 m=texture2D(uNormal,vUV).xyz*2.0-1.0;N=normalize(mat3(normalize(vT),B,N)*m);}"
+		"float ao=mix(1.0,texture2D(uAO,vUV).r,uHasAO);"
+		"vec3 lm=texture2D(uLM,vLM).rgb;float hemi=0.98+0.02*max(N.z,0.0);"
+		"gl_FragColor=vec4(a.rgb*lm*mix(1.0,ao,0.65)*hemi,a.a);}";
+	GLuint vs, fs;
+	GLint ok = GL_FALSE;
+	if( bspPBRTried ) return bspPBRProgram != 0;
+	bspPBRTried = true;
+	if( !GL_Support(GL_SHADER_GLSL100_EXT) || GL_MaxTextureUnits()<4 || glConfig.max_vertex_attribs<4 ) return false;
+	bspPBRCreateShader=(bsp_pbr_cs_t)GL_GetProcAddress("glCreateShader");
+	bspPBRShaderSource=(bsp_pbr_ss_t)GL_GetProcAddress("glShaderSource");
+	bspPBRCompileShader=(bsp_pbr_compile_t)GL_GetProcAddress("glCompileShader");
+	bspPBRGetShaderiv=(bsp_pbr_get_t)GL_GetProcAddress("glGetShaderiv");
+	bspPBRDeleteShader=(bsp_pbr_delete_t)GL_GetProcAddress("glDeleteShader");
+	bspPBRCreateProgram=(bsp_pbr_cp_t)GL_GetProcAddress("glCreateProgram");
+	bspPBRAttachShader=(bsp_pbr_attach_t)GL_GetProcAddress("glAttachShader");
+	bspPBRBindAttrib=(bsp_pbr_bind_attrib_t)GL_GetProcAddress("glBindAttribLocation");
+	bspPBRLinkProgram=(bsp_pbr_link_t)GL_GetProcAddress("glLinkProgram");
+	bspPBRGetProgramiv=(bsp_pbr_get_t)GL_GetProcAddress("glGetProgramiv");
+	bspPBRDeleteProgram=(bsp_pbr_delete_t)GL_GetProcAddress("glDeleteProgram");
+	bspPBRUseProgram=(bsp_pbr_use_t)GL_GetProcAddress("glUseProgram");
+	bspPBRGetUniform=(bsp_pbr_uniform_loc_t)GL_GetProcAddress("glGetUniformLocation");
+	bspPBRUniform1i=(bsp_pbr_uniform_i_t)GL_GetProcAddress("glUniform1i");
+	bspPBRUniform1f=(bsp_pbr_uniform_f_t)GL_GetProcAddress("glUniform1f");
+	if(!bspPBRCreateShader||!bspPBRShaderSource||!bspPBRCompileShader||!bspPBRGetShaderiv||
+		!bspPBRDeleteShader||!bspPBRCreateProgram||!bspPBRAttachShader||!bspPBRBindAttrib||
+		!bspPBRLinkProgram||!bspPBRGetProgramiv||!bspPBRDeleteProgram||!bspPBRUseProgram||
+		!bspPBRGetUniform||!bspPBRUniform1i||!bspPBRUniform1f) return false;
+	vs=bspPBRCreateShader(GL_VERTEX_SHADER_ARB); if(!vs)return false;
+	bspPBRShaderSource(vs,1,&vsSource,NULL);bspPBRCompileShader(vs);bspPBRGetShaderiv(vs,GL_OBJECT_COMPILE_STATUS_ARB,&ok);
+	if(!ok){bspPBRDeleteShader(vs);return false;}
+	fs=bspPBRCreateShader(GL_FRAGMENT_SHADER_ARB);if(!fs){bspPBRDeleteShader(vs);return false;}
+	bspPBRShaderSource(fs,1,&fsSource,NULL);bspPBRCompileShader(fs);bspPBRGetShaderiv(fs,GL_OBJECT_COMPILE_STATUS_ARB,&ok);
+	if(!ok){bspPBRDeleteShader(vs);bspPBRDeleteShader(fs);return false;}
+	bspPBRProgram=bspPBRCreateProgram();if(!bspPBRProgram){bspPBRDeleteShader(vs);bspPBRDeleteShader(fs);return false;}
+	bspPBRAttachShader(bspPBRProgram,vs);bspPBRAttachShader(bspPBRProgram,fs);
+	bspPBRBindAttrib(bspPBRProgram,2,"aBSPNormal");bspPBRBindAttrib(bspPBRProgram,3,"aBSPTangent");
+	bspPBRLinkProgram(bspPBRProgram);bspPBRGetProgramiv(bspPBRProgram,GL_OBJECT_LINK_STATUS_ARB,&ok);
+	bspPBRDeleteShader(vs);bspPBRDeleteShader(fs);
+	if(!ok){bspPBRDeleteProgram(bspPBRProgram);bspPBRProgram=0;return false;}
+	bspPBRBase=bspPBRGetUniform(bspPBRProgram,"uBase");bspPBRLightmap=bspPBRGetUniform(bspPBRProgram,"uLM");
+	bspPBRNormal=bspPBRGetUniform(bspPBRProgram,"uNormal");bspPBRAO=bspPBRGetUniform(bspPBRProgram,"uAO");
+	bspPBRHasNormal=bspPBRGetUniform(bspPBRProgram,"uHasNormal");bspPBRHasAO=bspPBRGetUniform(bspPBRProgram,"uHasAO");
+	pglGetIntegerv(GL_CURRENT_PROGRAM,&bspPBROldProgram);bspPBRUseProgram(bspPBRProgram);
+	bspPBRUniform1i(bspPBRBase,0);bspPBRUniform1i(bspPBRLightmap,1);
+	bspPBRUniform1i(bspPBRNormal,2);bspPBRUniform1i(bspPBRAO,3);bspPBRUseProgram(bspPBROldProgram);
+	return true;
+}
+static qboolean R_BSPPBRBegin( texture_t *tex )
+{
+	int base, normal, ao;
+	if(!tex||!r_soulness_bsp_pbr.value||r_lightmap->value||mtst.details_enabled||!R_BSPPBRInit())return false;
+	base=tex->gl_texturenum;if(base<=0||base>=MAX_TEXTURES)return false;
+	normal=bsp_pbr_maps[base][1];ao=bsp_pbr_maps[base][0];if(!normal&&!ao)return false;
+	pglGetIntegerv(GL_CURRENT_PROGRAM,&bspPBROldProgram);
+	GL_Bind(2,normal?normal:tr.whiteTexture);GL_Bind(3,ao?ao:tr.whiteTexture);
+	GL_SelectTexture(2);pglEnable(GL_TEXTURE_2D);GL_SelectTexture(3);pglEnable(GL_TEXTURE_2D);
+	bspPBRUseProgram(bspPBRProgram);bspPBRUniform1f(bspPBRHasNormal,normal?1.0f:0.0f);
+	bspPBRUniform1f(bspPBRHasAO,ao?1.0f:0.0f);GL_SelectTexture(0);return true;
+}
+static void R_BSPPBREnd( void )
+{
+	bspPBRUseProgram(bspPBROldProgram);GL_SelectTexture(3);pglDisable(GL_TEXTURE_2D);
+	GL_SelectTexture(2);pglDisable(GL_TEXTURE_2D);GL_SelectTexture(0);
+}
+
 static texture_t *R_SetupVBOTexture( texture_t *tex, int number )
 {
 	if( mtst.skiptexture )
