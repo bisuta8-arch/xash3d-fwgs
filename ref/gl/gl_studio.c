@@ -330,9 +330,8 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if((!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_envmap.value&&!r_studio_bump_reflection.value&&!godRaysLight
+	if((!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!godRaysLight
 #if XASH_WIN32 && !XASH_GLES
-		&&!r_sun_reflections.value
 #endif
 		)||basetex<=0||!R_StudioPBRInit())
 		return false;
@@ -349,7 +348,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	/* Unit 8 is preferred; fall back to unit 7 on hardware with 8 units.
 	 * In that fallback, glossiness is temporarily omitted to avoid a sampler conflict. */
 	envmap=0;
-	if((r_soulness_envmap.value>0.0f||r_studio_bump_reflection.value>0.0f)&&units>7)
+	if(r_soulness_reflection.value>0.0f&&units>7)
 	{
 		envmap=R_StudioGetPBRTexture(basetex,STUDIO_PBR_ENVMAP);
 		if(envmap)
@@ -358,9 +357,8 @@ static qboolean R_StudioPBRBegin( int basetex )
 	if(envmapUnit==7)
 		gloss=0;
 
-	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_studio_bump_reflection.value&&!godRaysLight
+	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!godRaysLight
 #if XASH_WIN32 && !XASH_GLES
-		&&!r_sun_reflections.value
 #endif
 		)
 		return false;
@@ -417,7 +415,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasGlossiness,gloss?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasEnvMap,envmap?1.0f:0.0f);
 	studioPBRUniform1i(studioPBREnvMapSampler,envmapUnit>=0?envmapUnit:8);
-	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,(r_soulness_envmap.value>r_studio_bump_reflection.value?r_soulness_envmap.value:r_studio_bump_reflection.value),2.0f));
+	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,r_soulness_reflection.value,1.0f));
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
 	#if XASH_WIN32 && !XASH_GLES
@@ -431,9 +429,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRSunIntensity,sunIntensity);
 	studioPBRUniform1f(studioPBRSunStrength,bound(0.0f,(r_studio_sun.value>r_soulness_studio_sun.value?r_studio_sun.value:r_soulness_studio_sun.value),1.0f));
 #if XASH_WIN32 && !XASH_GLES
-	studioPBRUniform1f(studioPBRSunReflections,(r_sun_reflections.value>0.0f||r_studio_sun.value>0.0f||r_soulness_studio_sun.value>0.0f)?1.0f:0.0f);
-	if(r_sun_reflections.value>0.0f)
-		studioPBRUniform1f(studioPBRSunStrength,1.0f);
+	studioPBRUniform1f(studioPBRSunReflections,(r_studio_sun.value>0.0f||r_soulness_studio_sun.value>0.0f)?1.0f:0.0f);
 #else
 	studioPBRUniform1f(studioPBRSunReflections,0.0f);
 #endif
