@@ -45,7 +45,7 @@ CVAR_DEFINE_AUTO( r_soulness_sunshafts, "0", FCVAR_GLCONFIG, "Soulness screen-sp
 CVAR_DEFINE_AUTO( r_soulness_gi, "0", FCVAR_GLCONFIG, "Soulness depth-aware screen-space indirect lighting and color bleeding (0 disables)" );
 #if XASH_WIN32 && !XASH_GLES
 CVAR_DEFINE_AUTO( r_soulness_rt, "0", FCVAR_GLCONFIG, "Soulness master switch for screen-space ray-tracing approximations" );
-CVAR_DEFINE_AUTO( r_soulness_flashlight, "0", FCVAR_GLCONFIG, "enable camera-cone flashlight lighting on studio models" );
+CVAR_DEFINE_AUTO( r_soulness_flashlight, "0", FCVAR_GLCONFIG, "enable screen-space camera-cone flashlight lighting on BSP and studio models" );
 CVAR_DEFINE_AUTO( r_soulness_godrays, "0", FCVAR_GLCONFIG, "Soulness screen-space God Rays (0 disables, requires depth texture)" );
 CVAR_DEFINE_AUTO( r_soulness_godrays_intensity, "0.8", FCVAR_GLCONFIG, "Soulness God Rays intensity" );
 CVAR_DEFINE_AUTO( r_soulness_godrays_density, "0.8", FCVAR_GLCONFIG, "Soulness God Rays radial density" );
