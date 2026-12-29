@@ -367,6 +367,7 @@ static inline void GL_BindSceneTarget( void ) { }
 static inline void GL_BindScreenTarget( void ) { }
 static inline void GL_BindWindowTarget( void ) { }
 static inline void GL_PresentScreenTarget( void ) { }
+static inline void GL_CompositeHEVInspectionTarget( int x, int y, int width, int height ) { }
 static inline qboolean GL_EnsureHEVInspectionTarget( void ) { return false; }
 static inline gl_rendertarget_t *GL_GetHEVInspectionTarget( void ) { return NULL; }
 static inline void GL_GetSceneTargetSize( int *width, int *height )
