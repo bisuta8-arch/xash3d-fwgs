@@ -278,12 +278,12 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 godRaySun=a.rgb*ndotl*uGodRaysLight*uSunLight*uSunIntensity*uSunColor;"
 		"vec3 emissive=texture2D(uEmissive,vTexCoord).rgb*uHasEmissive;"
 		"vec3 ssrColor=vec3(0.0);if(uSSRStrength>0.001){vec3 ray=reflect(normalize(vViewPosition),N);"
-		"for(int i=1;i<=16;i++){vec3 q=vViewPosition+ray*(float(i)*0.18);vec4 cp=uProjection*vec4(q,1.0);"
+		"for(int i=1;i<=16;i++){vec3 q=vViewPosition+ray*(float(i)*1.5);vec4 cp=uProjection*vec4(q,1.0);"
 		"if(cp.w<=0.0)break;vec3 ndc=cp.xyz/cp.w;vec2 suv=ndc.xy*0.5+0.5;"
-		"if(suv.x<0.002||suv.y<0.002||suv.x>0.998||suv.y>0.998)break;"
-		"float sceneDepth=texture2D(uSceneDepth,suv).r;float rayDepth=ndc.z*0.5+0.5;"
-		"if(sceneDepth>0.0001&&sceneDepth<rayDepth-0.0015){float edge=min(min(suv.x,suv.y),min(1.0-suv.x,1.0-suv.y));"
-		"ssrColor=texture2D(uSceneColor,suv).rgb*clamp(edge*12.0,0.0,1.0);break;}}}"
+		"if(suv.x<0.0||suv.y<0.0||suv.x>1.0||suv.y>1.0)break;"
+		"float sceneDepth=texture2D(uSceneDepth,suv).r;float rayDepth=ndc.z*0.5+0.5;float depthDiff=rayDepth-sceneDepth;"
+		"if(sceneDepth>0.0001&&depthDiff>0.0&&depthDiff<0.02){vec2 edgeFade=smoothstep(vec2(0.0),vec2(0.1),suv)*(1.0-smoothstep(vec2(0.9),vec2(1.0),suv));"
+		"ssrColor=texture2D(uSceneColor,suv).rgb*edgeFade.x*edgeFade.y;break;}}}"
 		"float ssrFresnel=pow(1.0-max(dot(N,V),0.0),5.0);ssrColor*=F0*(0.15+ssrFresnel*0.85)*(1.0-r*0.75)*uSSRStrength;"
 		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+sun+godRaySun+envReflection+ssrColor+emissive,a.a*vLighting.a);}";
 	GLuint vs,fs; GLint linked=GL_FALSE;
