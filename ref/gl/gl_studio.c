@@ -235,7 +235,7 @@ static qboolean R_StudioPBRInit( void )
 	static const GLcharARB fragmentSource[]=
 		"uniform sampler2D uAlbedo;uniform sampler2D uNormal;uniform sampler2D uRoughness;"
 		"uniform sampler2D uMetalness;uniform sampler2D uAO;uniform sampler2D uORM;"
-		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;"
+		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform samplerCube uEnvMap;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;"
 		"uniform vec3 uLightDir;uniform float uSunStrength;uniform float uSunLight;uniform float uGodRaysLight;"
@@ -253,12 +253,12 @@ static qboolean R_StudioPBRInit( void )
 		"float f=pow(1.0-max(dot(N,V),0.0),5.0);vec3 F0=mix(vec3(0.04),a.rgb,metal);F0*=mix(vec3(1.0),texture2D(uSpecular,vTexCoord).rgb,uHasSpecular);"
 		"vec3 sheen=F0*f*(0.10+(1.0-r)*0.55);"
 		"vec3 envReflection=vec3(0.0);if(uHasEnvMap>0.5){vec3 R=reflect(normalize(vViewPosition),N);"
-		"vec2 envUV=vec2(atan(R.z,R.x)*0.15915494+0.5,asin(clamp(R.y,-1.0,1.0))*0.31830989+0.5);"
-		"float envBlur=r*0.035;vec3 envColor=texture2D(uEnvMap,envUV).rgb;"
-		"envColor+=texture2D(uEnvMap,vec2(fract(envUV.x+envBlur),clamp(envUV.y,0.0,1.0))).rgb;"
-		"envColor+=texture2D(uEnvMap,vec2(fract(envUV.x-envBlur),clamp(envUV.y,0.0,1.0))).rgb;"
-		"envColor+=texture2D(uEnvMap,vec2(envUV.x,clamp(envUV.y+envBlur,0.0,1.0))).rgb;"
-		"envColor+=texture2D(uEnvMap,vec2(envUV.x,clamp(envUV.y-envBlur,0.0,1.0))).rgb;envColor*=0.2;"
+		"vec3 envT=normalize(cross(abs(R.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0),R));vec3 envB=normalize(cross(R,envT));"
+		"float envBlur=r*0.12;vec3 envColor=textureCube(uEnvMap,R).rgb;"
+		"envColor+=textureCube(uEnvMap,normalize(R+envT*envBlur)).rgb;"
+		"envColor+=textureCube(uEnvMap,normalize(R-envT*envBlur)).rgb;"
+		"envColor+=textureCube(uEnvMap,normalize(R+envB*envBlur)).rgb;"
+		"envColor+=textureCube(uEnvMap,normalize(R-envB*envBlur)).rgb;envColor*=0.2;"
 		"float envFresnel=pow(1.0-max(dot(N,V),0.0),5.0);"
 		"envReflection=envColor*F0*(0.15+envFresnel*0.85)*uEnvMapStrength*(1.0-r*0.65);}"
 		"vec3 L=normalize(vLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
@@ -3735,6 +3735,29 @@ static void R_StudioLoadPBRMaps( const char *mdlname, const char *name, int base
 		if( !R_SearchForTextureReplacement( path, sizeof( path ), mdlname,
 			"materials/%s/%s_%s.tga", mdlname, name, studio_pbr_suffixes[i] ))
 			continue;
+
+		if( i == STUDIO_PBR_ENVMAP )
+		{
+			static const char *faces[6] = { "right", "left", "top", "bottom", "front", "back" };
+			char facePaths[6][128];
+			const char *faceNames[6];
+			qboolean complete = true;
+
+			for( int face = 0; face < 6; face++ )
+			{
+				if( !R_SearchForTextureReplacement( facePaths[face], sizeof( facePaths[face] ), mdlname,
+					"materials/%s/%s_%s.tga", mdlname, name, faces[face] ))
+				{
+					complete = false;
+					break;
+				}
+				faceNames[face] = facePaths[face];
+			}
+
+			if( complete )
+				studio_pbr_maps[basetex][i] = GL_LoadCubemap( faceNames, TF_CLAMP );
+			continue;
+		}
 
 		int flags = ( i == STUDIO_PBR_NORMAL ) ? TF_NORMALMAP : 0;
 		studio_pbr_maps[basetex][i] = GL_LoadTexture( path, NULL, 0, flags );
