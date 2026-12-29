@@ -1193,6 +1193,11 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	if( !params || !params->active || !params->entity || !params->entity->model )
 		return;
 
+	// This compatibility renderer pass uses the legacy attribute stack and
+	// immediate-mode compositor; leave core-profile contexts untouched.
+	if( gEngfuncs.Sys_CheckParm( "-glcore" ))
+		return;
+
 	if( !GL_EnsureHEVInspectionTarget() )
 		return;
 
