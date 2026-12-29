@@ -1183,7 +1183,7 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	glstate_t savedGLState;
 	gl_rendertarget_t *target;
 	cl_entity_t preview;
-	vec3_t center;
+	vec3_t center, extents;
 	GLint old_fbo, old_matrix_mode, old_viewport[4], old_active_texture, old_program = 0;
 	GLfloat old_projection[16], old_modelview[16];
 	qboolean old_modelview_identity;
@@ -1231,6 +1231,7 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	// Center the model around its bounds so rotation is around its visual center.
 	VectorAdd( params->entity->model->mins, params->entity->model->maxs, center );
 	VectorScale( center, 0.5f, center );
+	VectorSubtract( params->entity->model->maxs, params->entity->model->mins, extents );
 
 	preview = *params->entity;
 	preview.player = 0;
@@ -1258,6 +1259,8 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	RI.rvp.fov_x = RI.rvp.fov_y = 35.0f;
 
 	distance = bound( 48.0f, params->distance, 1024.0f );
+	if( distance < sqrt( DotProduct( extents, extents )) * 1.6f )
+		distance = sqrt( DotProduct( extents, extents )) * 1.6f;
 	VectorSet( RI.rvp.vieworigin, distance, 0.0f, 0.0f );
 	VectorSet( RI.rvp.viewangles, 0.0f, 180.0f, 0.0f );
 
