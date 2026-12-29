@@ -50,6 +50,12 @@ CVAR_DEFINE_AUTO( r_soulness_godrays_density, "0.8", FCVAR_GLCONFIG, "Soulness G
 CVAR_DEFINE_AUTO( r_soulness_godrays_decay, "0.95", FCVAR_GLCONFIG, "Soulness God Rays illumination decay" );
 CVAR_DEFINE_AUTO( r_soulness_godrays_weight, "0.4", FCVAR_GLCONFIG, "Soulness God Rays sample weight" );
 #endif
+#if XASH_WIN32 && !XASH_GLES
+CVAR_DEFINE_AUTO( r_emissive_glow, "0", FCVAR_GLCONFIG, "enable emissive material glow extraction" );
+CVAR_DEFINE_AUTO( r_sprite_glow, "0", FCVAR_GLCONFIG, "enable glow contribution from sprite entities" );
+CVAR_DEFINE_AUTO( r_mirrors, "0", FCVAR_GLCONFIG, "enable planar BSP mirrors" );
+CVAR_DEFINE_AUTO( r_mirror_quality, "1", FCVAR_GLCONFIG, "planar mirror render scale (1 full, 0.5 half)" );
+#endif
 CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR material response for compatible studio models" );
 CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "studio material environment-map reflection strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_cubemap_reflection, "0", FCVAR_GLCONFIG, "enable cubemap environment reflections on studio models (0-1)" );
@@ -1289,6 +1295,12 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_density );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_decay );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_weight );
+#endif
+#if XASH_WIN32 && !XASH_GLES
+	gEngfuncs.Cvar_RegisterVariable( &r_emissive_glow );
+	gEngfuncs.Cvar_RegisterVariable( &r_sprite_glow );
+	gEngfuncs.Cvar_RegisterVariable( &r_mirrors );
+	gEngfuncs.Cvar_RegisterVariable( &r_mirror_quality );
 #endif
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_pbr );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_envmap );
