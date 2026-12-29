@@ -837,6 +837,8 @@ extern convar_t	r_soulness_ssr;
 extern convar_t	r_soulness_sunshafts;
 extern convar_t	r_soulness_gi;
 #if XASH_WIN32 && !XASH_GLES
+extern convar_t r_soulness_rt;
+extern convar_t r_soulness_flashlight;
 extern convar_t r_soulness_godrays;
 extern convar_t r_soulness_godrays_intensity;
 extern convar_t r_soulness_godrays_density;
