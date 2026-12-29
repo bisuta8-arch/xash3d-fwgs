@@ -3757,7 +3757,10 @@ static void R_DrawLightmappedVBO( vboarray_t *vbo, vbotexture_t *vbotex, texture
 {
 	if( vbotex->curindex )
 	{
+		qboolean bspPBRActive = !skiplighting && R_BSPPBRBegin( texture );
 		GL_DrawRangeElements( GL_TRIANGLES, vbotex->firstindex, vbotex->firstindex + vbotex->len - 1, vbotex->curindex, GL_VBOINDEX_TYPE, vbotex->indexarray );
+		if( bspPBRActive )
+			R_BSPPBREnd();
 
 		// draw debug lines
 		if( gl_wireframe.value && !skiplighting )
