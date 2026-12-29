@@ -3732,9 +3732,6 @@ static void R_StudioLoadPBRMaps( const char *mdlname, const char *name, int base
 		if( studio_pbr_maps[basetex][i] )
 			continue;
 
-		if( !R_SearchForTextureReplacement( path, sizeof( path ), mdlname,
-			"materials/%s/%s_%s.tga", mdlname, name, studio_pbr_suffixes[i] ))
-			continue;
 
 		if( i == STUDIO_PBR_ENVMAP )
 		{
@@ -3758,6 +3755,10 @@ static void R_StudioLoadPBRMaps( const char *mdlname, const char *name, int base
 				studio_pbr_maps[basetex][i] = GL_LoadCubemap( faceNames, TF_CLAMP );
 			continue;
 		}
+
+		if( !R_SearchForTextureReplacement( path, sizeof( path ), mdlname,
+			"materials/%s/%s_%s.tga", mdlname, name, studio_pbr_suffixes[i] ))
+			continue;
 
 		int flags = ( i == STUDIO_PBR_NORMAL ) ? TF_NORMALMAP : 0;
 		studio_pbr_maps[basetex][i] = GL_LoadTexture( path, NULL, 0, flags );
