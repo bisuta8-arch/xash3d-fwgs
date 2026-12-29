@@ -830,6 +830,7 @@ extern convar_t r_studio_builtin_renderer;
 extern convar_t r_shadows;
 extern convar_t r_ripple;
 extern convar_t	r_watershader;
+extern convar_t	gl_renderer;
 extern convar_t	r_soulness;
 extern convar_t	r_soulness_bloom;
 extern convar_t	r_soulness_ssr;
