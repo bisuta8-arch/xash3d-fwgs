@@ -2239,93 +2239,6 @@ static int R_SortBrushModelSurfaces( cl_entity_t *e, model_t *clmodel, vec3_t mi
 
 }
 
-#if XASH_WIN32 && !XASH_GLES
-/*
-========================
-R_DrawBrushSunReflections
-========================
-*/
-static void R_DrawBrushSunReflections( cl_entity_t *entity, int num_surfaces )
-{
-	vec3_t sunDirection, sunColor, sunEnd, localSunEnd, localSunDirection, localView;
-	float sunIntensity = 1.0f;
-	float strength = bound( 0.0f, r_sun_reflections.value, 1.0f );
-
-	if( strength <= 0.001f || entity->curstate.rendermode != kRenderNormal )
-		return;
-
-	R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, NULL );
-	strength *= sunIntensity;
-	if( strength <= 0.001f )
-		return;
-
-	Matrix4x4_VectorITransform( RI.objectMatrix, RI.rvp.vieworigin, localView );
-	VectorAdd( sunDirection, RI.rvp.vieworigin, sunEnd );
-	Matrix4x4_VectorITransform( RI.objectMatrix, sunEnd, localSunEnd );
-	VectorSubtract( localSunEnd, localView, localSunDirection );
-	if( VectorNormalize( localSunDirection ) <= 0.0001f )
-		return;
-
-	GL_CleanupAllTextureUnits();
-	GL_SelectTexture( XASH_TEXTURE0 );
-	pglDisable( GL_ALPHA_TEST );
-	pglEnable( GL_BLEND );
-	pglBlendFunc( GL_ONE, GL_ONE );
-	pglDepthMask( GL_FALSE );
-	pglDepthFunc( GL_EQUAL );
-
-	for( int i = 0; i < num_surfaces; i++ )
-	{
-		msurface_t *surf = gpGlobals->draw_surfaces[i].surf;
-		vec3_t normal, halfDirection, viewDirection;
-		float ndotl, ndoth, intensity;
-
-		if( !surf || !surf->polys || !surf->plane || !surf->info )
-			continue;
-		if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_TRANSPARENT | SURF_DRAWTILED ))
-			continue;
-
-		VectorCopy( surf->plane->normal, normal );
-		if( surf->flags & SURF_PLANEBACK )
-			VectorNegate( normal, normal );
-
-		ndotl = DotProduct( normal, localSunDirection );
-		if( ndotl <= 0.0f )
-			continue;
-
-		VectorSubtract( localView, surf->info->origin, viewDirection );
-		if( VectorNormalize( viewDirection ) <= 0.0001f )
-			continue;
-		VectorAdd( localSunDirection, viewDirection, halfDirection );
-		if( VectorNormalize( halfDirection ) <= 0.0001f )
-			continue;
-
-		ndoth = DotProduct( normal, halfDirection );
-		if( ndoth <= 0.0f )
-			continue;
-		intensity = powf( ndoth, 64.0f ) * strength * 0.32f;
-		if( intensity <= 0.001f )
-			continue;
-
-		pglColor4f( sunColor[0] * intensity, sunColor[1] * intensity,
-			sunColor[2] * intensity, 1.0f );
-		for( glpoly2_t *poly = surf->polys; poly; poly = poly->next )
-		{
-			pglBegin( GL_POLYGON );
-			for( int j = 0; j < poly->numverts; j++ )
-				pglVertex3fv( poly->verts[j] );
-			pglEnd();
-		}
-	}
-
-	pglDisable( GL_BLEND );
-	pglDepthMask( GL_TRUE );
-	pglDepthFunc( GL_LEQUAL );
-	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-	GL_Bind( XASH_TEXTURE0, tr.whiteTexture );
-}
-#endif
-
 /*
 =================
 R_DrawBrushModel
@@ -2431,9 +2344,6 @@ void R_DrawBrushModel( cl_entity_t *e )
 	R_BlendLightmaps();
 	R_RenderFullbrights( allow_vbo );
 	R_RenderDetails( allow_vbo ? 2 : 3 );
-#if XASH_WIN32 && !XASH_GLES
-	R_DrawBrushSunReflections( e, num_sorted );
-#endif
 
 	if( gl_polyoffset_bmodels.value )
 		GL_PopPolygonOffset();
@@ -4274,99 +4184,6 @@ static void R_DrawWorldTopView( mnode_t *node, uint clipflags )
 	} while( node );
 }
 
-#if XASH_WIN32 && !XASH_GLES
-/*
-========================
-R_DrawSunReflections
-
-Draw a restrained Blinn-Phong sun highlight over visible, opaque BSP
-surfaces. BSP faces are planar, so their plane normal is sufficient for
-this first pass; the pass deliberately leaves lightmap generation intact.
-========================
-*/
-static void R_DrawSunReflections( void )
-{
-	vec3_t sunDirection, sunColor;
-	float sunIntensity = 1.0f;
-	float strength = bound( 0.0f, r_sun_reflections.value, 1.0f );
-
-	if( strength <= 0.001f || !WORLDMODEL || !WORLDMODEL->surfaces )
-		return;
-
-	R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, NULL );
-	strength *= sunIntensity;
-	if( strength <= 0.001f )
-		return;
-
-	GL_CleanupAllTextureUnits();
-	GL_SelectTexture( XASH_TEXTURE0 );
-	pglDisable( GL_ALPHA_TEST );
-	pglEnable( GL_BLEND );
-	pglBlendFunc( GL_ONE, GL_ONE );
-	pglDepthMask( GL_FALSE );
-	pglDepthFunc( GL_EQUAL );
-	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
-	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-
-	for( int i = 0; i < WORLDMODEL->numsurfaces; i++ )
-	{
-		msurface_t *surf = &WORLDMODEL->surfaces[i];
-		vec3_t normal, viewDirection, halfDirection;
-		float ndotl, ndoth, specular;
-		float power = 64.0f;
-		float intensity;
-
-		if( surf->visframe != tr.framecount || !surf->polys || !surf->plane || !surf->info )
-			continue;
-		if( surf->flags & ( SURF_DRAWSKY | SURF_DRAWTURB | SURF_TRANSPARENT | SURF_DRAWTILED ))
-			continue;
-
-		VectorCopy( surf->plane->normal, normal );
-		if( surf->flags & SURF_PLANEBACK )
-			VectorNegate( normal, normal );
-
-		ndotl = DotProduct( normal, sunDirection );
-		if( ndotl <= 0.0f )
-			continue;
-
-		VectorSubtract( RI.rvp.vieworigin, surf->info->origin, viewDirection );
-		if( VectorNormalize( viewDirection ) <= 0.0001f )
-			continue;
-
-		VectorAdd( sunDirection, viewDirection, halfDirection );
-		if( VectorNormalize( halfDirection ) <= 0.0001f )
-			continue;
-
-		ndoth = DotProduct( normal, halfDirection );
-		if( ndoth <= 0.0f )
-			continue;
-
-		specular = powf( ndoth, power );
-		intensity = specular * strength * 0.32f;
-		if( intensity <= 0.001f )
-			continue;
-
-		pglColor4f( sunColor[0] * intensity, sunColor[1] * intensity,
-			sunColor[2] * intensity, 1.0f );
-
-		for( glpoly2_t *poly = surf->polys; poly; poly = poly->next )
-		{
-			pglBegin( GL_POLYGON );
-			for( int j = 0; j < poly->numverts; j++ )
-				pglVertex3fv( poly->verts[j] );
-			pglEnd();
-		}
-	}
-
-	pglDisable( GL_BLEND );
-	pglDepthMask( GL_TRUE );
-	pglDepthFunc( GL_LEQUAL );
-	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
-	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-	GL_Bind( XASH_TEXTURE0, tr.whiteTexture );
-}
-#endif
-
 /*
 =============
 R_DrawWorld
@@ -4453,9 +4270,6 @@ void R_DrawWorld( void )
 		R_BlendLightmaps();
 		R_RenderFullbrights( R_HasEnabledVBO( ));
 		R_RenderDetails( R_HasEnabledVBO() ? 2 : 3 );
-#if XASH_WIN32 && !XASH_GLES
-		R_DrawSunReflections();
-#endif
 		R_DrawTriangleOutlines();
 
 		if( skychain )
