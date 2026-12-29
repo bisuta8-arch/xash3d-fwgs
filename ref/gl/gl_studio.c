@@ -184,7 +184,7 @@ static GLint studioPBREnvMapSampler=-1, studioPBRHasEnvMap=-1, studioPBREnvMapSt
 static GLint studioPBRLightDir=-1, studioPBRSunStrength=-1, studioPBRSunLight=-1;
 static GLint studioPBRGI=-1, studioPBRSkyColor=-1, studioPBRGroundColor=-1;
 static GLint studioPBRSunColor=-1, studioPBRSunIntensity=-1, studioPBRSunReflections=-1;
-static GLint studioPBRGodRaysLight=-1;studioPBRGI=studioPBRSkyColor=studioPBRGroundColor=-1;
+static GLint studioPBRGodRaysLight=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
 
@@ -363,7 +363,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	if(envmapUnit==7)
 		gloss=0;
 
-	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!godRaysLight
+	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)
@@ -467,6 +467,7 @@ void R_StudioPBRShutdown( void )
 	studioPBRLightDir=studioPBRSunStrength=studioPBRSunLight=-1;
 	studioPBRSunColor=studioPBRSunIntensity=studioPBRSunReflections=-1;
 	studioPBRGodRaysLight=-1;
+	studioPBRGI=studioPBRSkyColor=studioPBRGroundColor=-1;
 	studioPBREmissiveSampler=-1;
 	studioPBRAPIReady=false;studioPBRTriedInit=false;
 }
