@@ -158,6 +158,8 @@ typedef GLint (APIENTRY *studio_pbr_get_uniform_t)( GLuint, const GLcharARB * );
 typedef void (APIENTRY *studio_pbr_uniform_1i_t)( GLint, GLint );
 typedef void (APIENTRY *studio_pbr_uniform_1f_t)( GLint, GLfloat );
 typedef void (APIENTRY *studio_pbr_uniform_3f_t)( GLint, GLfloat, GLfloat, GLfloat );
+typedef void (APIENTRY *studio_pbr_uniform_2f_t)( GLint, GLfloat, GLfloat );
+typedef void (APIENTRY *studio_pbr_uniform_matrix_4fv_t)( GLint, GLsizei, GLboolean, const GLfloat * );
 static studio_pbr_create_shader_t studioPBRCreateShader;
 static studio_pbr_shader_source_t studioPBRShaderSource;
 static studio_pbr_compile_shader_t studioPBRCompileShader;
@@ -173,6 +175,8 @@ static studio_pbr_get_uniform_t studioPBRGetUniformLocation;
 static studio_pbr_uniform_1i_t studioPBRUniform1i;
 static studio_pbr_uniform_1f_t studioPBRUniform1f;
 static studio_pbr_uniform_3f_t studioPBRUniform3f;
+static studio_pbr_uniform_2f_t studioPBRUniform2f;
+static studio_pbr_uniform_matrix_4fv_t studioPBRUniformMatrix4fv;
 static GLuint studioPBRProgram;
 static GLint studioPBRAlbedoSampler=-1, studioPBRNormalSampler=-1;
 static GLint studioPBRRoughnessSampler=-1, studioPBRMetalnessSampler=-1, studioPBRAOSampler=-1, studioPBRORMSampler=-1;
@@ -185,6 +189,9 @@ static GLint studioPBRLightDir=-1, studioPBRSunStrength=-1, studioPBRSunLight=-1
 static GLint studioPBRGI=-1, studioPBRSkyColor=-1, studioPBRGroundColor=-1;
 static GLint studioPBRSunColor=-1, studioPBRSunIntensity=-1, studioPBRSunReflections=-1;
 static GLint studioPBRGodRaysLight=-1;
+	studioPBRSceneColorSampler=studioPBRSceneDepthSampler=studioPBRSSRStrength=studioPBRScreenSize=studioPBRProjection=-1;
+static GLint studioPBRSceneColorSampler=-1, studioPBRSceneDepthSampler=-1;
+static GLint studioPBRSSRStrength=-1, studioPBRScreenSize=-1, studioPBRProjection=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
 
@@ -206,10 +213,12 @@ static qboolean R_StudioPBRLoadAPI( void )
 	studioPBRUniform1i=(studio_pbr_uniform_1i_t)GL_GetProcAddress("glUniform1i");
 	studioPBRUniform1f=(studio_pbr_uniform_1f_t)GL_GetProcAddress("glUniform1f");
 	studioPBRUniform3f=(studio_pbr_uniform_3f_t)GL_GetProcAddress("glUniform3f");
+	studioPBRUniform2f=(studio_pbr_uniform_2f_t)GL_GetProcAddress("glUniform2f");
+	studioPBRUniformMatrix4fv=(studio_pbr_uniform_matrix_4fv_t)GL_GetProcAddress("glUniformMatrix4fv");
 	if(!studioPBRCreateShader||!studioPBRShaderSource||!studioPBRCompileShader||!studioPBRGetShaderiv||
 		!studioPBRDeleteShader||!studioPBRCreateProgram||!studioPBRAttachShader||!studioPBRLinkProgram||
 		!studioPBRGetProgramiv||!studioPBRDeleteProgram||!studioPBRUseProgram||
-		!studioPBRGetUniformLocation||!studioPBRUniform1i||!studioPBRUniform1f||!studioPBRUniform3f) return false;
+		!studioPBRGetUniformLocation||!studioPBRUniform1i||!studioPBRUniform1f||!studioPBRUniform3f||!studioPBRUniform2f||!studioPBRUniformMatrix4fv) return false;
 	studioPBRAPIReady=true;
 	return true;
 }
@@ -238,6 +247,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uAlbedo;uniform sampler2D uNormal;uniform sampler2D uRoughness;"
 		"uniform sampler2D uMetalness;uniform sampler2D uAO;uniform sampler2D uORM;"
 		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;"
+		"uniform sampler2D uSceneColor;uniform sampler2D uSceneDepth;uniform float uSSRStrength;uniform vec2 uScreenSize;uniform mat4 uProjection;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;"
 		"uniform vec3 uLightDir;uniform vec3 uSkyColor;uniform vec3 uGroundColor;uniform float uGI;uniform vec3 uSunColor;uniform float uSunStrength;uniform float uSunLight;uniform float uSunIntensity;uniform float uSunReflections;uniform float uGodRaysLight;"
@@ -271,7 +281,15 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 sun=sunF*sunSpec*uSunStrength*uSunLight*uSunIntensity*uSunReflections*uSunColor;"
 		"vec3 godRaySun=a.rgb*ndotl*uGodRaysLight*uSunLight*uSunIntensity*uSunColor;"
 		"vec3 emissive=texture2D(uEmissive,vTexCoord).rgb*uHasEmissive;"
-		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+sun+godRaySun+envReflection+emissive,a.a*vLighting.a);}";
+		"vec3 ssrColor=vec3(0.0);if(uSSRStrength>0.001){vec3 ray=reflect(normalize(vViewPosition),N);"
+		"for(int i=1;i<=16;i++){vec3 q=vViewPosition+ray*(float(i)*0.18);vec4 cp=uProjection*vec4(q,1.0);"
+		"if(cp.w<=0.0)break;vec3 ndc=cp.xyz/cp.w;vec2 suv=ndc.xy*0.5+0.5;"
+		"if(suv.x<0.002||suv.y<0.002||suv.x>0.998||suv.y>0.998)break;"
+		"float sceneDepth=texture2D(uSceneDepth,suv).r;float rayDepth=ndc.z*0.5+0.5;"
+		"if(sceneDepth>0.0001&&sceneDepth<rayDepth-0.0015){float edge=min(min(suv.x,suv.y),min(1.0-suv.x,1.0-suv.y));"
+		"ssrColor=texture2D(uSceneColor,suv).rgb*clamp(edge*12.0,0.0,1.0);break;}}}"
+		"float ssrFresnel=pow(1.0-max(dot(N,V),0.0),5.0);ssrColor*=F0*(0.15+ssrFresnel*0.85)*(1.0-r*0.75)*uSSRStrength;"
+		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+sun+godRaySun+envReflection+ssrColor+emissive,a.a*vLighting.a);}";
 	GLuint vs,fs; GLint linked=GL_FALSE;
 	if(studioPBRTriedInit) return studioPBRProgram!=0;
 	studioPBRTriedInit=true;
@@ -305,6 +323,11 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRHasSpecular=studioPBRGetUniformLocation(studioPBRProgram,"uHasSpecular");
 	studioPBRHasGlossiness=studioPBRGetUniformLocation(studioPBRProgram,"uHasGlossiness");
 	studioPBRHasEmissive=studioPBRGetUniformLocation(studioPBRProgram,"uHasEmissive");
+	studioPBRSceneColorSampler=studioPBRGetUniformLocation(studioPBRProgram,"uSceneColor");
+	studioPBRSceneDepthSampler=studioPBRGetUniformLocation(studioPBRProgram,"uSceneDepth");
+	studioPBRSSRStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSSRStrength");
+	studioPBRScreenSize=studioPBRGetUniformLocation(studioPBRProgram,"uScreenSize");
+	studioPBRProjection=studioPBRGetUniformLocation(studioPBRProgram,"uProjection");
 	studioPBRLightDir=studioPBRGetUniformLocation(studioPBRProgram,"uLightDir");
 	studioPBRSunStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSunStrength");
 	studioPBRSunLight=studioPBRGetUniformLocation(studioPBRProgram,"uSunLight");
@@ -322,7 +345,9 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRUniform1i(studioPBRAOSampler,4);studioPBRUniform1i(studioPBRORMSampler,5);
 	studioPBRUniform1i(studioPBRSpecularSampler,6);studioPBRUniform1i(studioPBRGlossinessSampler,7);
 	studioPBRUniform1i(studioPBREnvMapSampler,8);
-	studioPBRUniform1i(studioPBREmissiveSampler,7);studioPBRUseProgram(oldProgram);
+	studioPBRUniform1i(studioPBREmissiveSampler,7);
+	studioPBRUniform1i(studioPBRSceneColorSampler,10);studioPBRUniform1i(studioPBRSceneDepthSampler,11);
+	studioPBRUseProgram(oldProgram);
 	return true;
 }
 static qboolean R_StudioPBRBegin( int basetex )
@@ -331,12 +356,16 @@ static qboolean R_StudioPBRBegin( int basetex )
 	vec3_t sunDirection, sunColor;
 	float sunIntensity = 1.0f;
 	int units=GL_MaxTextureUnits();
+	GLuint studioSceneColor=0, studioSceneDepth=0;
+	GLint studioViewport[4]={0,0,0,0};
+	GLfloat studioProjection[16];
+	qboolean studioSSR=false;
 	qboolean godRaysLight = false;
 #if XASH_WIN32 && !XASH_GLES
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight
+	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)||basetex<=0||!R_StudioPBRInit())
@@ -350,6 +379,8 @@ static qboolean R_StudioPBRBegin( int basetex )
 	spec=R_StudioGetPBRTexture(basetex,STUDIO_PBR_SPECULAR);
 	gloss=r_soulness_glossiness.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS):0;
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
+	if(r_soulness_studio_ssr.value>0.0f && units>11 && GL_SoulnessCaptureStudioScene(&studioSceneColor,&studioSceneDepth,studioViewport))
+		studioSSR=true;
 
 	/* Unit 8 is preferred; fall back to unit 7 on hardware with 8 units.
 	 * In that fallback, glossiness is temporarily omitted to avoid a sampler conflict. */
@@ -409,6 +440,12 @@ static qboolean R_StudioPBRBegin( int basetex )
 		GL_Bind(envmapUnit,envmap);
 	if(emissiveUnit>=0)
 		GL_Bind(emissiveUnit,emissive);
+	if(studioSSR)
+	{
+		GL_Bind(10,studioSceneColor);
+		GL_Bind(11,studioSceneDepth);
+		pglGetFloatv(GL_PROJECTION_MATRIX,studioProjection);
+	}
 
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&studioPBROldProgram);
 	studioPBRUseProgram(studioPBRProgram);
@@ -424,6 +461,12 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,r_soulness_reflection.value,1.0f)*bound(0.0f,r_soulness_reflection_intensity.value,3.0f));
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRSSRStrength,studioSSR?bound(0.0f,r_soulness_studio_ssr_intensity.value,3.0f):0.0f);
+	if(studioSSR)
+	{
+		studioPBRUniform2f(studioPBRScreenSize,(float)studioViewport[2],(float)studioViewport[3]);
+		studioPBRUniformMatrix4fv(studioPBRProjection,1,GL_FALSE,studioProjection);
+	}
 	#if XASH_WIN32 && !XASH_GLES
 	R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, NULL );
 #else
@@ -454,7 +497,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 static void R_StudioPBREnd( void )
 {
 	studioPBRUseProgram(studioPBROldProgram);
-	GL_SelectTexture(GL_MaxTextureUnits()>9?9:(GL_MaxTextureUnits()>8?8:7));GL_CleanUpTextureUnits(1);
+	GL_SelectTexture(GL_MaxTextureUnits()>11?11:(GL_MaxTextureUnits()>9?9:(GL_MaxTextureUnits()>8?8:7)));GL_CleanUpTextureUnits(1);
 }
 void R_StudioPBRShutdown( void )
 {
