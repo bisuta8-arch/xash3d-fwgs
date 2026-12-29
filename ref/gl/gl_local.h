@@ -848,6 +848,7 @@ extern convar_t r_soulness_godrays_decay;
 extern convar_t r_soulness_godrays_weight;
 #endif
 extern convar_t	r_soulness_pbr;
+extern convar_t	r_soulness_bsp_pbr;
 extern convar_t	r_soulness_glossiness;
 extern convar_t	r_soulness_reflection;
 extern convar_t	r_soulness_reflection_intensity;
