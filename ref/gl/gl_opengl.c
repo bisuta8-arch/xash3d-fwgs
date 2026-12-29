@@ -44,6 +44,8 @@ CVAR_DEFINE_AUTO( r_soulness_ssr, "0", FCVAR_GLCONFIG, "Soulness screen-space re
 CVAR_DEFINE_AUTO( r_soulness_sunshafts, "0", FCVAR_GLCONFIG, "Soulness screen-space sun shafts strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_gi, "0", FCVAR_GLCONFIG, "Soulness depth-aware screen-space indirect lighting and color bleeding (0 disables)" );
 #if XASH_WIN32 && !XASH_GLES
+CVAR_DEFINE_AUTO( r_soulness_rt, "0", FCVAR_GLCONFIG, "Soulness master switch for screen-space ray-tracing approximations" );
+CVAR_DEFINE_AUTO( r_soulness_flashlight, "0", FCVAR_GLCONFIG, "enable camera-cone flashlight lighting on studio models" );
 CVAR_DEFINE_AUTO( r_soulness_godrays, "0", FCVAR_GLCONFIG, "Soulness screen-space God Rays (0 disables, requires depth texture)" );
 CVAR_DEFINE_AUTO( r_soulness_godrays_intensity, "0.8", FCVAR_GLCONFIG, "Soulness God Rays intensity" );
 CVAR_DEFINE_AUTO( r_soulness_godrays_density, "0.8", FCVAR_GLCONFIG, "Soulness God Rays radial density" );
@@ -1285,6 +1287,8 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_sunshafts );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_gi );
 #if XASH_WIN32 && !XASH_GLES
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_rt );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_flashlight );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_intensity );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_godrays_density );
