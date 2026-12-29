@@ -1538,6 +1538,120 @@ int GL_LoadTextureArray( const char **names, int flags )
 	return tex - gl_textures;
 }
 
+
+/*
+================
+GL_LoadCubemap
+
+Load six square images in +X, -X, +Y, -Y, +Z, -Z order.
+================
+*/
+int GL_LoadCubemap( const char **names, int flags )
+{
+	if( !names || !names[0] || !glw_state.initialized || !GL_Support( GL_TEXTURE_CUBEMAP_EXT ))
+		return 0;
+
+	for( int i = 0; i < 6; i++ )
+	{
+		if( !names[i] || !names[i][0] )
+			return 0;
+	}
+
+	char name[256];
+	Q_snprintf( name, sizeof( name ), "%s[cubemap]", names[0] );
+	if( !GL_CheckTexName( name ))
+		return 0;
+
+	gl_texture_t *tex = GL_TextureForName( name );
+	if( tex )
+		return tex - gl_textures;
+
+	rgbdata_t *pic = NULL;
+	size_t faceSize = 0;
+
+	for( int i = 0; i < 6; i++ )
+	{
+		rgbdata_t *src = gEngfuncs.FS_LoadImage( names[i], NULL, 0 );
+		if( !src )
+			break;
+
+		if( !pic )
+		{
+			if( src->width != src->height )
+			{
+				gEngfuncs.Con_Printf( S_ERROR "%s: cubemap face must be square: %s\n", __func__, names[i] );
+				gEngfuncs.FS_FreeImage( src );
+				break;
+			}
+
+			pic = Mem_Malloc( r_temppool, sizeof( rgbdata_t ));
+			memcpy( pic, src, sizeof( rgbdata_t ));
+			faceSize = src->size;
+			pic->buffer = Mem_Malloc( r_temppool, faceSize * 6 );
+			pic->depth = 1;
+		}
+		else
+		{
+			if( pic->type != src->type || pic->numMips != src->numMips || pic->encode != src->encode )
+			{
+				gEngfuncs.Con_Printf( S_ERROR "%s: incompatible cubemap face: %s\n", __func__, names[i] );
+				gEngfuncs.FS_FreeImage( src );
+				break;
+			}
+
+			if( src->width != pic->width || src->height != pic->height )
+			{
+				if( ImageRAW( pic->type ) && ImageRAW( src->type ))
+					gEngfuncs.Image_Process( &src, pic->width, pic->height, IMAGE_RESAMPLE, 0.0f );
+				else
+				{
+					gEngfuncs.Con_Printf( S_ERROR "%s: cubemap face dimensions differ: %s\n", __func__, names[i] );
+					gEngfuncs.FS_FreeImage( src );
+					break;
+				}
+			}
+
+			if( src->size != faceSize )
+			{
+				gEngfuncs.Con_Printf( S_ERROR "%s: cubemap face size differs: %s\n", __func__, names[i] );
+				gEngfuncs.FS_FreeImage( src );
+				break;
+			}
+		}
+
+		size_t offset = 0;
+		memcpy( pic->buffer + faceSize * i, src->buffer, faceSize );
+		offset += src->size;
+		(void)offset;
+		gEngfuncs.FS_FreeImage( src );
+	}
+
+	if( !pic || i != 6 )
+	{
+		gEngfuncs.Con_Printf( S_ERROR "%s: all six cubemap faces are required\n", __func__ );
+		if( pic )
+			gEngfuncs.FS_FreeImage( pic );
+		return 0;
+	}
+
+	SetBits( pic->flags, IMAGE_CUBEMAP );
+	ClearBits( pic->flags, IMAGE_MULTILAYER );
+	pic->size = faceSize * 6;
+
+	tex = GL_AllocTexture( name, flags | TF_CLAMP );
+	GL_ProcessImage( tex, pic );
+	if( !GL_UploadTexture( tex, pic ))
+	{
+		memset( tex, 0, sizeof( gl_texture_t ));
+		gEngfuncs.FS_FreeImage( pic );
+		return 0;
+	}
+
+	GL_ApplyTextureParams( tex );
+	gEngfuncs.FS_FreeImage( pic );
+	return tex - gl_textures;
+}
+
 /*
 ================
 GL_LoadTextureFromBuffer
