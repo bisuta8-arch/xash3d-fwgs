@@ -843,6 +843,12 @@ extern convar_t r_soulness_godrays_density;
 extern convar_t r_soulness_godrays_decay;
 extern convar_t r_soulness_godrays_weight;
 #endif
+#if XASH_WIN32 && !XASH_GLES
+extern convar_t r_emissive_glow;
+extern convar_t r_sprite_glow;
+extern convar_t r_mirrors;
+extern convar_t r_mirror_quality;
+#endif
 extern convar_t	r_soulness_pbr;
 extern convar_t	r_soulness_envmap;
 extern convar_t	r_soulness_studio_sun;
