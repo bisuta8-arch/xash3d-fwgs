@@ -53,8 +53,7 @@ qboolean GL_SoulnessInit( void )
 
 	soulness_available = false;
 
-	if( glConfig.context == CONTEXT_TYPE_GL_CORE || glConfig.context == CONTEXT_TYPE_GLES_2_X ||
-		glConfig.context == CONTEXT_TYPE_GLES_1_X )
+	if( glConfig.context == CONTEXT_TYPE_GLES_2_X || glConfig.context == CONTEXT_TYPE_GLES_1_X )
 	{
 		gEngfuncs.Con_Printf( "^3Soulness^7: desktop OpenGL context required; module disabled.\n" );
 		return false;
