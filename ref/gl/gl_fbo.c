@@ -343,6 +343,59 @@ static void GL_DrawTargetQuad( const gl_rendertarget_t *rt, int x, int y, int wi
 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
 }
 
+/*
+================
+GL_CompositeHEVInspectionTarget
+
+Composite the isolated preview into the currently bound 2D target.
+The caller supplies a window-space rectangle with a bottom-left origin.
+================
+*/
+void GL_CompositeHEVInspectionTarget( int x, int y, int width, int height )
+{
+#if !XASH_GLES
+	gl_rendertarget_t *target = GL_GetHEVInspectionTarget();
+	GLint old_fbo, old_matrix_mode, old_viewport[4], old_program = 0;
+	GLfloat old_projection[16], old_modelview[16];
+	glstate_t old_glstate = glState;
+
+	if( !target || width <= 0 || height <= 0 )
+		return;
+
+	pglGetIntegerv( GL_FRAMEBUFFER_BINDING, &old_fbo );
+	pglGetIntegerv( GL_MATRIX_MODE, &old_matrix_mode );
+	pglGetIntegerv( GL_VIEWPORT, old_viewport );
+	pglGetFloatv( GL_PROJECTION_MATRIX, old_projection );
+	pglGetFloatv( GL_MODELVIEW_MATRIX, old_modelview );
+
+#if defined(GL_CURRENT_PROGRAM)
+	if( GL_Support( GL_SHADER_GLSL100_EXT ))
+	{
+		pglGetIntegerv( GL_CURRENT_PROGRAM, &old_program );
+		pglUseProgramObjectARB( 0 );
+	}
+#endif
+
+	pglPushAttrib( GL_ALL_ATTRIB_BITS );
+	GL_DrawTargetQuad( target, x, y, width, height, GL_LINEAR );
+	pglPopAttrib();
+
+	pglBindFramebuffer( GL_FRAMEBUFFER, old_fbo );
+	pglViewport( old_viewport[0], old_viewport[1], old_viewport[2], old_viewport[3] );
+	pglMatrixMode( GL_PROJECTION );
+	pglLoadMatrixf( old_projection );
+	pglMatrixMode( GL_MODELVIEW );
+	pglLoadMatrixf( old_modelview );
+	pglMatrixMode( old_matrix_mode );
+
+#if defined(GL_CURRENT_PROGRAM)
+	if( GL_Support( GL_SHADER_GLSL100_EXT ))
+		pglUseProgramObjectARB( old_program );
+#endif
+	glState = old_glstate;
+#endif
+}
+
 static void GL_BlitTarget( const gl_rendertarget_t *src, GLuint dst_fbo, int dst_x, int dst_y, int dst_width, int dst_height, GLbitfield mask, GLenum filter )
 {
 	pglBindFramebuffer( GL_READ_FRAMEBUFFER, src->fbo );
