@@ -25,6 +25,8 @@ GNU General Public License for more details.
 float		gldepthmin, gldepthmax;
 ref_instance_t	RI;
 
+static qboolean r_hev_inspection_active;
+
 static int R_RankForRenderMode( int rendermode )
 {
 	switch( rendermode )
@@ -555,7 +557,15 @@ void R_SetupGL( qboolean set_gl_state )
 
 	if( !set_gl_state ) return;
 
-	if( !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
+	if( r_hev_inspection_active )
+	{
+		gl_rendertarget_t *target = GL_GetHEVInspectionTarget();
+		if( !target )
+			return;
+		pglBindFramebuffer( GL_FRAMEBUFFER, target->fbo );
+		pglViewport( 0, 0, target->width, target->height );
+	}
+	else if( !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
 	{
 		int scene_width, scene_height;
 
