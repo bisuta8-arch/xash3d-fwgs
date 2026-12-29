@@ -1261,8 +1261,8 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	distance = bound( 48.0f, params->distance, 1024.0f );
 	if( distance < sqrt( DotProduct( extents, extents )) * 1.6f )
 		distance = sqrt( DotProduct( extents, extents )) * 1.6f;
-	VectorSet( RI.rvp.vieworigin, distance, 0.0f, 0.0f );
-	VectorSet( RI.rvp.viewangles, 0.0f, 180.0f, 0.0f );
+	VectorSet( RI.rvp.vieworigin, -distance, 0.0f, 0.0f );
+	VectorSet( RI.rvp.viewangles, 0.0f, 0.0f, 0.0f );
 
 	r_hev_inspection_active = true;
 	R_SetupFrustum();
