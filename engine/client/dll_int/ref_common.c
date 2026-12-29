@@ -568,6 +568,9 @@ static qboolean R_LoadProgs( const char *name )
 		return false;
 	}
 
+	// Clear the table so optional callbacks remain NULL with older renderers.
+	memset( &ref.dllFuncs, 0, sizeof( ref.dllFuncs ));
+
 	// make local copy of engfuncs to prevent overwrite it with user dll
 	gpEngfuncs = gEngfuncs;
 
