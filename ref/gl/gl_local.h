@@ -401,6 +401,7 @@ enum
 };
 int R_StudioGetPBRTexture( int basetex, int map );
 int GL_LoadTextureArray( const char **names, int flags );
+int GL_LoadCubemap( const char **names, int flags );
 int GL_LoadTextureFromBuffer( const char *name, rgbdata_t *pic, texFlags_t flags, qboolean update );
 int GL_CreateTexture( const char *name, int width, int height, const void *buffer, texFlags_t flags );
 int GL_CreateTextureArray( const char *name, int width, int height, int depth, const void *buffer, texFlags_t flags );
