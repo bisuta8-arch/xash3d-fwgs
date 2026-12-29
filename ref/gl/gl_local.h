@@ -523,6 +523,7 @@ void GL_OnContextCreated( void );
 void GL_InitExtensions( void );
 void GL_ClearExtensions( void );
 void GL_WaterShaderReset( void );
+qboolean GL_SoulnessCaptureStudioScene( GLuint *colorTexture, GLuint *depthTexture, GLint viewport[4] );
 void GL_SoulnessApply( void );
 void GL_SoulnessShutdown( void );
 void GAME_EXPORT *GL_GetProcAddress( const char *name );
