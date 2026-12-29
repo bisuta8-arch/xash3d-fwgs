@@ -547,9 +547,18 @@ void GL_SoulnessApply( void )
 	soulUniform1i( soulDepthSampler, 1 );
 	soulUniform1f( soulHasDepthUniform, hasDepth );
 	soulUniform1f( soulBloomUniform, bound( 0.0f, r_soulness_bloom.value, 1.5f ));
+#if XASH_WIN32 && !XASH_GLES
+	/* r_soulness_rt is the Windows master switch for screen-space RT approximations. */
+	soulUniform1f( soulSSRUniform, r_soulness_rt.value ? bound( 0.0f, r_soulness_ssr.value, 1.0f ) : 0.0f );
+#else
 	soulUniform1f( soulSSRUniform, bound( 0.0f, r_soulness_ssr.value, 1.0f ));
+#endif
 	soulUniform1f( soulSunShaftsUniform, bound( 0.0f, r_soulness_sunshafts.value, 1.5f ));
+#if XASH_WIN32 && !XASH_GLES
+	soulUniform1f( soulGIUniform, r_soulness_rt.value ? bound( 0.0f, r_soulness_gi.value, 1.5f ) : 0.0f );
+#else
 	soulUniform1f( soulGIUniform, bound( 0.0f, r_soulness_gi.value, 1.5f ));
+#endif
 #if XASH_WIN32 && !XASH_GLES
 	soulUniform1f( soulGodRaysUniform, bound( 0.0f, r_soulness_godrays.value, 1.0f ));
 	soulUniform1f( soulGodRaysIntensityUniform, bound( 0.0f, r_soulness_godrays_intensity.value, 2.0f ));
