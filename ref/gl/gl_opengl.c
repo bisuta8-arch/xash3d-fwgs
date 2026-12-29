@@ -58,7 +58,6 @@ CVAR_DEFINE_AUTO( r_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sunligh
 CVAR_DEFINE_AUTO( r_sun_allowed, "0", FCVAR_GLCONFIG, "enable directional sunlight on BSP world surfaces (0-1)" );
 #if XASH_WIN32 && !XASH_GLES
 CVAR_DEFINE_AUTO( r_sun_ambient, "0", FCVAR_GLCONFIG, "enable subtle sun ambient fill for BSP and studio models (0-1)" );
-CVAR_DEFINE_AUTO( r_sun_reflections, "0", FCVAR_GLCONFIG, "enable directional sun specular reflections on BSP world and studio models (0-1)" );
 #endif
 #if XASH_WIN32 && !XASH_GLES
 CVAR_DEFINE_AUTO( r_sun_daytime, "0", FCVAR_GLCONFIG, "enable Soulness dynamic day/night sun cycle" );
@@ -1356,7 +1355,6 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_sun_allowed );
 #if XASH_WIN32 && !XASH_GLES
 	gEngfuncs.Cvar_RegisterVariable( &r_sun_ambient );
-	gEngfuncs.Cvar_RegisterVariable( &r_sun_reflections );
 	gEngfuncs.Cvar_RegisterVariable( &r_sun_daytime );
 	gEngfuncs.Cvar_RegisterVariable( &r_sun_daytime_speed );
 	gEngfuncs.Cvar_RegisterVariable( &r_sun_daytime_time );
