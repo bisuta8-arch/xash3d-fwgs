@@ -324,7 +324,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if((!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_soulness_envmap.value&&!r_cubemap_reflection.value&&!r_studio_bump_reflection.value&&!godRaysLight)||basetex<=0||!R_StudioPBRInit())
+	if((!r_soulness_pbr.value&&!r_soulness_studio_sun.value&&!r_soulness_envmap.value&&!r_cubemap_reflection.value&&!r_studio_bump_reflection.value&&!godRaysLight)||basetex<=0||!R_StudioPBRInit())
 		return false;
 
 	n=R_StudioGetPBRTexture(basetex,STUDIO_PBR_NORMAL);
@@ -333,7 +333,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	ao=R_StudioGetPBRTexture(basetex,STUDIO_PBR_AO);
 	orm=R_StudioGetPBRTexture(basetex,STUDIO_PBR_ORM);
 	spec=R_StudioGetPBRTexture(basetex,STUDIO_PBR_SPECULAR);
-	gloss=r_soulness_glossiness.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS):0;
+	gloss=R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS);
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
 
 	/* Unit 8 is preferred; fall back to unit 7 on hardware with 8 units.
