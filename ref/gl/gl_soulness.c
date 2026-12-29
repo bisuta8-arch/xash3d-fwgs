@@ -421,7 +421,7 @@ qboolean GL_SoulnessCaptureStudioScene( GLuint *colorTexture, GLuint *depthTextu
 
 	if( colorTexture ) *colorTexture = 0;
 	if( depthTexture ) *depthTexture = 0;
-	if( !colorTexture || !depthTexture || !viewport || !GL_Support( GL_DEPTH_TEXTURE ) ||
+	if( !colorTexture || !depthTexture || !viewport || !GL_SoulnessLoadAPI() || !GL_Support( GL_DEPTH_TEXTURE ) ||
 		glConfig.max_teximage_units < 2 ||
 		(GL_RenderTargetsActive() ? (!GL_Support( GL_FRAMEBUFFER_BLIT_EXT ) ||
 		 tr.targets.scene.width != tr.targets.screen.width || tr.targets.scene.height != tr.targets.screen.height) :
