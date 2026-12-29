@@ -668,6 +668,8 @@ typedef struct ref_interface_s
 
 	// vgui drawing implementation
 	void	(*VGUI_SetupDrawing)( qboolean rect );
+	// Optional extension. Older renderers leave this callback NULL.
+	void (*R_RenderHEVInspection)( const hev_inspection_params_t *params );
 } ref_interface_t;
 
 typedef int (*REFAPI)( int version, ref_interface_t *pFunctionTable, ref_api_t* engfuncs, ref_globals_t *pGlobals );
