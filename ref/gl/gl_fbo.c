@@ -15,6 +15,10 @@ GNU General Public License for more details.
 
 #include "gl_local.h"
 
+#ifndef GL_CURRENT_PROGRAM
+#define GL_CURRENT_PROGRAM 0x8B8D
+#endif
+
 #if !XASH_GLES || !XASH_GL_STATIC
 
 static gl_rendertarget_t hev_inspection_target;
