@@ -187,7 +187,7 @@ static GLint studioPBRLightDir=-1, studioPBRSunStrength=-1, studioPBRSunLight=-1
 static GLint studioPBRGI=-1, studioPBRSkyColor=-1, studioPBRGroundColor=-1;
 static GLint studioPBRSunColor=-1, studioPBRSunIntensity=-1, studioPBRSunReflections=-1;
 static GLint studioPBRGodRaysLight=-1;
-	static GLint studioPBRSceneColorSampler=-1, studioPBRSceneDepthSampler=-1;
+static GLint studioPBRSceneColorSampler=-1, studioPBRSceneDepthSampler=-1;
 static GLint studioPBRSSRStrength=-1, studioPBRProjection=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
