@@ -3142,7 +3142,7 @@ static bsp_pbr_uniform_loc_t bspPBRGetUniform;
 static bsp_pbr_uniform_i_t bspPBRUniform1i;
 static bsp_pbr_uniform_f_t bspPBRUniform1f;
 static GLuint bspPBRProgram;
-static GLint bspPBRBase, bspPBRLightmap, bspPBRNormal, bspPBRAO, bspPBRHasNormal, bspPBRHasAO, bspPBROldProgram;
+static GLint bspPBRBase, bspPBRLightmap, bspPBRNormal, bspPBRAO, bspPBRHasNormal, bspPBRHasAO, bspPBROverbright, bspPBROldProgram;
 static qboolean bspPBRTried, bspPBRReady;
 
 static qboolean R_BSPPBRInit( void )
@@ -3156,19 +3156,19 @@ static qboolean R_BSPPBRInit( void )
 		"vT=normalize(vT-vN*dot(vN,vT));vH=aBSPTangent.w;}";
 	static const GLcharARB fsSource[] =
 		"uniform sampler2D uBase;uniform sampler2D uLM;uniform sampler2D uNormal;uniform sampler2D uAO;"
-		"uniform float uHasNormal;uniform float uHasAO;"
+		"uniform float uHasNormal;uniform float uHasAO;uniform float uOverbright;"
 		"varying vec2 vUV;varying vec2 vLM;varying vec3 vN;varying vec3 vT;varying float vH;"
 		"void main(){vec4 a=texture2D(uBase,vUV);vec3 N=normalize(vN);"
 		"if(uHasNormal>0.5){vec3 B=normalize(cross(N,normalize(vT)))*vH;"
 		"vec3 m=texture2D(uNormal,vUV).xyz*2.0-1.0;N=normalize(mat3(normalize(vT),B,N)*m);}"
 		"float ao=mix(1.0,texture2D(uAO,vUV).r,uHasAO);"
 		"vec3 lm=texture2D(uLM,vLM).rgb;float hemi=0.98+0.02*max(N.z,0.0);"
-		"gl_FragColor=vec4(a.rgb*lm*mix(1.0,ao,0.65)*hemi,a.a);}";
+		"gl_FragColor=vec4(a.rgb*lm*mix(1.0,ao,0.65)*hemi*uOverbright,a.a);}";
 	GLuint vs, fs;
 	GLint ok = GL_FALSE;
 	if( bspPBRTried ) return bspPBRProgram != 0;
 	bspPBRTried = true;
-	if( !GL_Support(GL_SHADER_GLSL100_EXT) || GL_MaxTextureUnits()<4 || glConfig.max_vertex_attribs<4 ) return false;
+	if( !GL_Support(GL_SHADER_GLSL100_EXT) || GL_MaxTextureUnits()<4 || glConfig.max_vertex_attribs<4 || !R_BSPVertexAttribAPI() ) return false;
 	bspPBRCreateShader=(bsp_pbr_cs_t)GL_GetProcAddress("glCreateShader");
 	bspPBRShaderSource=(bsp_pbr_ss_t)GL_GetProcAddress("glShaderSource");
 	bspPBRCompileShader=(bsp_pbr_compile_t)GL_GetProcAddress("glCompileShader");
@@ -3202,7 +3202,7 @@ static qboolean R_BSPPBRInit( void )
 	if(!ok){bspPBRDeleteProgram(bspPBRProgram);bspPBRProgram=0;return false;}
 	bspPBRBase=bspPBRGetUniform(bspPBRProgram,"uBase");bspPBRLightmap=bspPBRGetUniform(bspPBRProgram,"uLM");
 	bspPBRNormal=bspPBRGetUniform(bspPBRProgram,"uNormal");bspPBRAO=bspPBRGetUniform(bspPBRProgram,"uAO");
-	bspPBRHasNormal=bspPBRGetUniform(bspPBRProgram,"uHasNormal");bspPBRHasAO=bspPBRGetUniform(bspPBRProgram,"uHasAO");
+	bspPBRHasNormal=bspPBRGetUniform(bspPBRProgram,"uHasNormal");bspPBRHasAO=bspPBRGetUniform(bspPBRProgram,"uHasAO");\n\tbspPBROverbright=bspPBRGetUniform(bspPBRProgram,"uOverbright");
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&bspPBROldProgram);bspPBRUseProgram(bspPBRProgram);
 	bspPBRUniform1i(bspPBRBase,0);bspPBRUniform1i(bspPBRLightmap,1);
 	bspPBRUniform1i(bspPBRNormal,2);bspPBRUniform1i(bspPBRAO,3);bspPBRUseProgram(bspPBROldProgram);
@@ -3218,7 +3218,7 @@ static qboolean R_BSPPBRBegin( texture_t *tex )
 	GL_Bind(2,normal?normal:tr.whiteTexture);GL_Bind(3,ao?ao:tr.whiteTexture);
 	GL_SelectTexture(2);pglEnable(GL_TEXTURE_2D);GL_SelectTexture(3);pglEnable(GL_TEXTURE_2D);
 	bspPBRUseProgram(bspPBRProgram);bspPBRUniform1f(bspPBRHasNormal,normal?1.0f:0.0f);
-	bspPBRUniform1f(bspPBRHasAO,ao?1.0f:0.0f);GL_SelectTexture(0);return true;
+	bspPBRUniform1f(bspPBRHasAO,ao?1.0f:0.0f);bspPBRUniform1f(bspPBROverbright,gl_overbright.value?2.0f:1.0f);GL_SelectTexture(0);return true;
 }
 static void R_BSPPBREnd( void )
 {
