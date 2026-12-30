@@ -268,7 +268,7 @@ static qboolean R_StudioPBRInit( void )
 		"float metal=texture2D(uMetalness,vTexCoord).r*uHasMetalness;metal=mix(metal,orm.b,uHasORM);"
 		"float ao=mix(1.0,texture2D(uAO,vTexCoord).r,uHasAO);ao=mix(ao,orm.r,uHasORM);"
 		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);"
-		"vec4 fabricData=texture2D(uFabric,vTexCoord);float fabricMask=uFabricIntensity*mix(1.0,fabricData.r,uHasFabricMap);"
+		"vec4 fabricData=texture2D(uFabric,vTexCoord);float fabricMask=uFabricIntensity*fabricData.r*uHasFabricMap;"
 		"float fabricWeave=mix(0.55,fabricData.g,uHasFabricMap);float fabricFiberSheen=mix(0.65,fabricData.b,uHasFabricMap);"
 		"float fabricThickness=mix(0.65,fabricData.a,uHasFabricMap);"
 		"float profileRough=0.82;float profileSheen=0.22;float profileSSS=0.12;"
@@ -427,7 +427,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	if(envmapUnit==7)
 		gloss=0;
 
-	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value
+	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!fabric
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)
