@@ -453,7 +453,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasGlossiness,gloss?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasEnvMap,envmap?1.0f:0.0f);
 	studioPBRUniform1i(studioPBREnvMapSampler,envmapUnit>=0?envmapUnit:8);
-	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,r_soulness_reflection.value,1.0f)*bound(0.0f,r_soulness_reflection_intensity.value,3.0f));
+	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,r_soulness_reflection.value,1.0f)*bound(0.0f,r_soulness_reflection_intensity.value,7.0f));
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRSSRStrength,studioSSR?bound(0.0f,r_soulness_studio_ssr_intensity.value,3.0f):0.0f);
