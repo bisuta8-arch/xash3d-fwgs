@@ -411,7 +411,6 @@ static qboolean R_StudioPBRBegin( int basetex )
 	gloss=r_soulness_glossiness.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS):0;
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
 	fabric=r_soulness_fabric.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_FABRIC):0;
-	if(fabric&&units>12) fabricUnit=12;
 	if(r_soulness_studio_ssr.value>0.0f && units>11 && GL_SoulnessCaptureStudioScene(&studioSceneColor,&studioSceneDepth,studioViewport))
 		studioSSR=true;
 
@@ -460,6 +459,16 @@ static qboolean R_StudioPBRBegin( int basetex )
 			}
 		}
 	}
+	if(fabric)
+	{
+		for(int i=units-1;i>=9;i--)
+		{
+			if(i==envmapUnit||i==emissiveUnit||(studioSSR&&(i==10||i==11)))
+				continue;
+			fabricUnit=i;
+			break;
+		}
+	}
 
 	GL_Bind(1,n?n:tr.whiteTexture);
 	GL_Bind(2,r?r:tr.whiteTexture);
@@ -485,6 +494,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUseProgram(studioPBRProgram);
 	studioPBRUniform1f(studioPBRHasNormal,n?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasFabricMap,fabricUnit>=0?1.0f:0.0f);
+	studioPBRUniform1i(studioPBRFabricSampler,fabricUnit>=0?fabricUnit:0);
 	studioPBRUniform1f(studioPBRFabricType,bound(0.0f,r_soulness_fabric_type.value,6.0f));
 	studioPBRUniform1f(studioPBRFabricIntensity,bound(0.0f,r_soulness_fabric_intensity.value,2.0f));
 	studioPBRUniform1f(studioPBRFabricDetail,bound(0.0f,r_soulness_fabric_detail.value,2.0f));
@@ -536,7 +546,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 static void R_StudioPBREnd( void )
 {
 	studioPBRUseProgram(studioPBROldProgram);
-	GL_SelectTexture(GL_MaxTextureUnits()>12?12:(GL_MaxTextureUnits()>11?11:(GL_MaxTextureUnits()>9?9:(GL_MaxTextureUnits()>8?8:7))));GL_CleanUpTextureUnits(1);
+	GL_SelectTexture(GL_MaxTextureUnits()-1);GL_CleanUpTextureUnits(1);
 }
 void R_StudioPBRShutdown( void )
 {
