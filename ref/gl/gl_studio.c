@@ -34,6 +34,12 @@ typedef struct
 
 // never gonna change, just shut up const warning
 CVAR_DEFINE_AUTO( r_shadows, "0", 0, "draw ugly shadows" );
+CVAR_DEFINE_AUTO( r_soulness_fabric, "1", FCVAR_GLCONFIG, "enable tactile fabric shading for studio models" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_type, "0", FCVAR_GLCONFIG, "fabric profile: 0 cotton, 1 wool, 2 silk, 3 denim, 4 leather, 5 synthetic, 6 knit" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_intensity, "1", FCVAR_GLCONFIG, "fabric surface effect intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_detail, "1", FCVAR_GLCONFIG, "fabric weave microdetail intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_sheen, "1", FCVAR_GLCONFIG, "fabric anisotropic sheen intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_sss, "0.35", FCVAR_GLCONFIG, "fabric soft back-scattering intensity" );
 
 static const vec3_t hullcolor[8] =
 {
@@ -189,6 +195,9 @@ static GLint studioPBRSunColor=-1, studioPBRSunIntensity=-1, studioPBRSunReflect
 static GLint studioPBRGodRaysLight=-1;
 static GLint studioPBRSceneColorSampler=-1, studioPBRSceneDepthSampler=-1;
 static GLint studioPBRSSRStrength=-1, studioPBRProjection=-1;
+static GLint studioPBRFabricSampler=-1, studioPBRHasFabricMap=-1;
+static GLint studioPBRFabricType=-1, studioPBRFabricIntensity=-1, studioPBRFabricDetail=-1;
+static GLint studioPBRFabricSheen=-1, studioPBRFabricSSS=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
 
@@ -242,22 +251,36 @@ static qboolean R_StudioPBRInit( void )
 	static const GLcharARB fragmentSource[]=
 		"uniform sampler2D uAlbedo;uniform sampler2D uNormal;uniform sampler2D uRoughness;"
 		"uniform sampler2D uMetalness;uniform sampler2D uAO;uniform sampler2D uORM;"
-		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;"
+		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;uniform sampler2D uFabric;"
+		"uniform float uHasFabricMap;uniform float uFabricType;uniform float uFabricIntensity;uniform float uFabricDetail;uniform float uFabricSheen;uniform float uFabricSSS;"
 		"uniform sampler2D uSceneColor;uniform sampler2D uSceneDepth;uniform float uSSRStrength;uniform mat4 uProjection;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;"
 		"uniform vec3 uLightDir;uniform vec3 uSkyColor;uniform vec3 uGroundColor;uniform float uGI;uniform vec3 uSunColor;uniform float uSunStrength;uniform float uSunLight;uniform float uSunIntensity;uniform float uSunReflections;uniform float uGodRaysLight;"
 		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;varying vec3 vLightDir;"
 		"void main(){vec4 a=texture2D(uAlbedo,vTexCoord);vec3 N=normalize(vViewNormal);"
-		"if(uHasNormal>0.5){vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);"
+		"vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);"
 		"vec2 du1=dFdx(vTexCoord),du2=dFdy(vTexCoord);"
 		"vec3 T=normalize(dp1*du2.y-dp2*du1.y);T=normalize(T-N*dot(N,T));"
 		"float h=(du1.x*du2.y-du1.y*du2.x)<0.0?-1.0:1.0;vec3 B=normalize(cross(N,T))*h;"
-		"vec3 m=texture2D(uNormal,vTexCoord).xyz*2.0-1.0;N=normalize(mat3(T,B,N)*m);}"
+		"if(uHasNormal>0.5){vec3 m=texture2D(uNormal,vTexCoord).xyz*2.0-1.0;N=normalize(mat3(T,B,N)*m);}"
 		"vec3 orm=texture2D(uORM,vTexCoord).rgb;float r=mix(0.68,texture2D(uRoughness,vTexCoord).r,uHasRoughness);r=mix(r,orm.g,uHasORM);r=mix(r,1.0-texture2D(uGlossiness,vTexCoord).r,uHasGlossiness);"
 		"float metal=texture2D(uMetalness,vTexCoord).r*uHasMetalness;metal=mix(metal,orm.b,uHasORM);"
 		"float ao=mix(1.0,texture2D(uAO,vTexCoord).r,uHasAO);ao=mix(ao,orm.r,uHasORM);"
 		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);"
+		"vec4 fabricData=texture2D(uFabric,vTexCoord);float fabricMask=uFabricIntensity*mix(1.0,fabricData.r,uHasFabricMap);"
+		"float fabricWeave=mix(0.55,fabricData.g,uHasFabricMap);float fabricFiberSheen=mix(0.65,fabricData.b,uHasFabricMap);"
+		"float fabricThickness=mix(0.65,fabricData.a,uHasFabricMap);"
+		"float profileRough=0.82;float profileSheen=0.22;float profileSSS=0.12;"
+		"if(uFabricType>0.5&&uFabricType<1.5){profileRough=0.94;profileSheen=0.10;profileSSS=0.22;}"
+		"else if(uFabricType>1.5&&uFabricType<2.5){profileRough=0.38;profileSheen=0.92;profileSSS=0.08;}"
+		"else if(uFabricType>2.5&&uFabricType<3.5){profileRough=0.90;profileSheen=0.16;profileSSS=0.06;}"
+		"else if(uFabricType>3.5&&uFabricType<4.5){profileRough=0.58;profileSheen=0.32;profileSSS=0.04;}"
+		"else if(uFabricType>4.5&&uFabricType<5.5){profileRough=0.62;profileSheen=0.58;profileSSS=0.05;}"
+		"else if(uFabricType>5.5){profileRough=0.88;profileSheen=0.28;profileSSS=0.18;}"
+		"r=mix(r,profileRough,fabricMask*0.72);"
+		"float weaveSignal=sin(vTexCoord.x*420.0)*sin(vTexCoord.y*420.0);"
+		"diffuse*=1.0+weaveSignal*fabricWeave*uFabricDetail*fabricMask*0.025;"
 		"float hemiFactor=clamp(N.y*0.5+0.5,0.0,1.0);vec3 hemiGI=mix(uGroundColor,uSkyColor,hemiFactor);"
 		"vec3 hemiDiffuse=a.rgb*hemiGI*clamp(uGI,0.0,1.5)*0.22;vec3 V=normalize(-vViewPosition);"
 		"float f=pow(1.0-max(dot(N,V),0.0),5.0);vec3 F0=mix(vec3(0.04),a.rgb,metal);F0*=mix(vec3(1.0),texture2D(uSpecular,vTexCoord).rgb,uHasSpecular);"
@@ -272,6 +295,11 @@ static qboolean R_StudioPBRInit( void )
 		"float envFresnel=pow(1.0-max(dot(N,V),0.0),5.0);"
 		"envReflection=envColor*F0*(0.15+envFresnel*0.85)*uEnvMapStrength*(1.0-r*0.65);}"
 		"vec3 L=normalize(vLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
+		"float fiberPower=mix(12.0,96.0,profileSheen);"
+		"float fiberHighlight=pow(max(abs(dot(H,T)),0.0),fiberPower)*ndotl*profileSheen*fabricFiberSheen*fabricMask*uFabricSheen;"
+		"vec3 fabricHighlight=a.rgb*fiberHighlight*(0.08+0.32*(1.0-r));"
+		"float fabricBacklight=max(dot(-N,L),0.0);"
+		"vec3 fabricSubsurface=a.rgb*fabricBacklight*profileSSS*fabricThickness*fabricMask*uFabricSSS;"
 		"float sunPower=mix(96.0,6.0,r*r);float sunSpec=pow(max(dot(N,H),0.0),sunPower)*ndotl;"
 		"vec3 sunF=F0+(1.0-F0)*pow(1.0-max(dot(V,H),0.0),5.0);"
 		"vec3 sun=sunF*sunSpec*uSunStrength*uSunLight*uSunIntensity*uSunReflections*uSunColor;"
@@ -285,7 +313,7 @@ static qboolean R_StudioPBRInit( void )
 		"if(sceneDepth>0.0001&&depthDiff>0.0&&depthDiff<0.02){vec2 edgeFade=smoothstep(vec2(0.0),vec2(0.1),suv)*(1.0-smoothstep(vec2(0.9),vec2(1.0),suv));"
 		"ssrColor=texture2D(uSceneColor,suv).rgb*edgeFade.x*edgeFade.y;break;}}}"
 		"float ssrFresnel=pow(1.0-max(dot(N,V),0.0),5.0);ssrColor*=F0*(0.15+ssrFresnel*0.85)*(1.0-r*0.75)*uSSRStrength;"
-		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+sun+godRaySun+envReflection+ssrColor+emissive,a.a*vLighting.a);}";
+		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+fabricHighlight+fabricSubsurface+sun+godRaySun+envReflection+ssrColor+emissive,a.a*vLighting.a);}";
 	GLuint vs,fs; GLint linked=GL_FALSE;
 	if(studioPBRTriedInit) return studioPBRProgram!=0;
 	studioPBRTriedInit=true;
@@ -323,6 +351,13 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRSceneDepthSampler=studioPBRGetUniformLocation(studioPBRProgram,"uSceneDepth");
 	studioPBRSSRStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSSRStrength");
 		studioPBRProjection=studioPBRGetUniformLocation(studioPBRProgram,"uProjection");
+	studioPBRFabricSampler=studioPBRGetUniformLocation(studioPBRProgram,"uFabric");
+	studioPBRHasFabricMap=studioPBRGetUniformLocation(studioPBRProgram,"uHasFabricMap");
+	studioPBRFabricType=studioPBRGetUniformLocation(studioPBRProgram,"uFabricType");
+	studioPBRFabricIntensity=studioPBRGetUniformLocation(studioPBRProgram,"uFabricIntensity");
+	studioPBRFabricDetail=studioPBRGetUniformLocation(studioPBRProgram,"uFabricDetail");
+	studioPBRFabricSheen=studioPBRGetUniformLocation(studioPBRProgram,"uFabricSheen");
+	studioPBRFabricSSS=studioPBRGetUniformLocation(studioPBRProgram,"uFabricSSS");
 	studioPBRLightDir=studioPBRGetUniformLocation(studioPBRProgram,"uLightDir");
 	studioPBRSunStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSunStrength");
 	studioPBRSunLight=studioPBRGetUniformLocation(studioPBRProgram,"uSunLight");
@@ -341,13 +376,14 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRUniform1i(studioPBRSpecularSampler,6);studioPBRUniform1i(studioPBRGlossinessSampler,7);
 	studioPBRUniform1i(studioPBREnvMapSampler,8);
 	studioPBRUniform1i(studioPBREmissiveSampler,7);
+	studioPBRUniform1i(studioPBRFabricSampler,GL_MaxTextureUnits()>12?12:0);
 	studioPBRUniform1i(studioPBRSceneColorSampler,10);studioPBRUniform1i(studioPBRSceneDepthSampler,11);
 	studioPBRUseProgram(oldProgram);
 	return true;
 }
 static qboolean R_StudioPBRBegin( int basetex )
 {
-	int n,r,m,ao,orm,spec,gloss,emissive,envmap,envmapUnit=-1,emissiveUnit=-1;
+	int n,r,m,ao,orm,spec,gloss,emissive,envmap,fabric,envmapUnit=-1,emissiveUnit=-1,fabricUnit=-1;
 	vec3_t sunDirection, sunColor;
 	float sunIntensity = 1.0f;
 	int units=GL_MaxTextureUnits();
@@ -360,7 +396,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value
+	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!r_soulness_fabric.value
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)||basetex<=0||!R_StudioPBRInit())
@@ -374,6 +410,8 @@ static qboolean R_StudioPBRBegin( int basetex )
 	spec=R_StudioGetPBRTexture(basetex,STUDIO_PBR_SPECULAR);
 	gloss=r_soulness_glossiness.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS):0;
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
+	fabric=r_soulness_fabric.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_FABRIC):0;
+	if(fabric&&units>12) fabricUnit=12;
 	if(r_soulness_studio_ssr.value>0.0f && units>11 && GL_SoulnessCaptureStudioScene(&studioSceneColor,&studioSceneDepth,studioViewport))
 		studioSSR=true;
 
@@ -435,6 +473,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 		GL_Bind(envmapUnit,envmap);
 	if(emissiveUnit>=0)
 		GL_Bind(emissiveUnit,emissive);
+	if(fabricUnit>=0) GL_Bind(fabricUnit,fabric);
 	if(studioSSR)
 	{
 		GL_Bind(10,studioSceneColor);
@@ -445,6 +484,12 @@ static qboolean R_StudioPBRBegin( int basetex )
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&studioPBROldProgram);
 	studioPBRUseProgram(studioPBRProgram);
 	studioPBRUniform1f(studioPBRHasNormal,n?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRHasFabricMap,fabricUnit>=0?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRFabricType,bound(0.0f,r_soulness_fabric_type.value,6.0f));
+	studioPBRUniform1f(studioPBRFabricIntensity,bound(0.0f,r_soulness_fabric_intensity.value,2.0f));
+	studioPBRUniform1f(studioPBRFabricDetail,bound(0.0f,r_soulness_fabric_detail.value,2.0f));
+	studioPBRUniform1f(studioPBRFabricSheen,bound(0.0f,r_soulness_fabric_sheen.value,2.0f));
+	studioPBRUniform1f(studioPBRFabricSSS,bound(0.0f,r_soulness_fabric_sss.value,2.0f));
 	studioPBRUniform1f(studioPBRHasRoughness,r?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasMetalness,m?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasAO,ao?1.0f:0.0f);
@@ -491,7 +536,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 static void R_StudioPBREnd( void )
 {
 	studioPBRUseProgram(studioPBROldProgram);
-	GL_SelectTexture(GL_MaxTextureUnits()>11?11:(GL_MaxTextureUnits()>9?9:(GL_MaxTextureUnits()>8?8:7)));GL_CleanUpTextureUnits(1);
+	GL_SelectTexture(GL_MaxTextureUnits()>12?12:(GL_MaxTextureUnits()>11?11:(GL_MaxTextureUnits()>9?9:(GL_MaxTextureUnits()>8?8:7))));GL_CleanUpTextureUnits(1);
 }
 void R_StudioPBRShutdown( void )
 {
@@ -506,6 +551,8 @@ void R_StudioPBRShutdown( void )
 	studioPBRGodRaysLight=-1;
 	studioPBRGI=studioPBRSkyColor=studioPBRGroundColor=-1;
 	studioPBRSceneColorSampler=studioPBRSceneDepthSampler=studioPBRSSRStrength=studioPBRProjection=-1;
+	studioPBRFabricSampler=studioPBRHasFabricMap=studioPBRFabricType=studioPBRFabricIntensity=-1;
+	studioPBRFabricDetail=studioPBRFabricSheen=studioPBRFabricSSS=-1;
 	studioPBREmissiveSampler=-1;
 	studioPBRAPIReady=false;studioPBRTriedInit=false;
 }
@@ -536,6 +583,12 @@ void R_StudioInit( void )
 #endif
 
 	Matrix3x4_LoadIdentity( g_studio.rotationmatrix );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_type );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_intensity );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_detail );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sheen );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sss );
 
 	g_studio.interpolate = true;
 	g_studio.framecount = 0;
@@ -3801,7 +3854,7 @@ static int studio_pbr_maps[MAX_TEXTURES][STUDIO_PBR_MAP_COUNT];
 static const char *studio_pbr_suffixes[STUDIO_PBR_MAP_COUNT] =
 {
 	"ao", "normal", "roughness", "specular",
-	"glossiness", "metalness", "emissive", "orm", "envmap"
+	"glossiness", "metalness", "emissive", "orm", "envmap", "fabric"
 };
 
 static void R_StudioLoadPBRMaps( const char *mdlname, const char *name, int basetex )
