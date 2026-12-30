@@ -1194,9 +1194,9 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	if( !params || !params->active )
 		return;
 
-	// Mode 0 inspects the HEV suit supplied by the client DLL. Mode 1
-	// snapshots the engine's live first-person weapon/viewmodel entity.
-	source = params->model_type == 1 ? tr.viewent : params->entity;
+	// The client supplies a private snapshot for both the HEV suit and
+	// selectable first-person weapon models. Never read or mutate tr.viewent.
+	source = params->entity;
 	if( !source || !source->model || source->model->type != mod_studio )
 		return;
 
