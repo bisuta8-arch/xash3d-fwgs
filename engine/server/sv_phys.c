@@ -20,6 +20,39 @@ GNU General Public License for more details.
 #include "triangleapi.h"
 #include "ref_common.h"
 
+/* Environmental temperature controls (degrees Celsius, kPa, 0..1 humidity). */
+CVAR_DEFINE_AUTO( sv_temperature, "20", FCVAR_SERVER, "ambient world temperature in Celsius" );
+CVAR_DEFINE_AUTO( sv_temperature_pressure, "101.325", FCVAR_SERVER, "ambient pressure in kPa for water phase evaluation" );
+CVAR_DEFINE_AUTO( sv_temperature_humidity, "0.5", FCVAR_SERVER, "ambient relative humidity from 0 to 1" );
+CVAR_DEFINE_AUTO( sv_temperature_rate, "2", FCVAR_SERVER, "temperature response speed; 0 applies changes immediately" );
+
+static xash_temperature_state_t sv_temperature_state;
+static float sv_temperature_current = 20.0f;
+
+const xash_temperature_state_t *SV_GetTemperatureState( void )
+{
+	return &sv_temperature_state;
+}
+
+static void SV_UpdateTemperatureState( void )
+{
+	float target = bound( -100.0f, sv_temperature.value, 200.0f );
+
+	if( sv_temperature_rate.value <= 0.0f )
+		sv_temperature_current = target;
+	else
+		sv_temperature_current = XASH_TemperatureApproach(
+			sv_temperature_current, target,
+			bound( 0.01f, sv_temperature_rate.value, 20.0f ),
+			sv.frametime );
+
+	XASH_TemperatureEvaluate(
+		sv_temperature_current,
+		sv_temperature_pressure.value,
+		sv_temperature_humidity.value,
+		&sv_temperature_state );
+}
+
 typedef int (*PHYSICAPI)( int, server_physics_api_t*, physics_interface_t* );
 #if !XASH_DEDICATED
 extern triangleapi_t gTriApi;
@@ -1779,6 +1812,7 @@ SV_Physics
 */
 void SV_Physics( void )
 {
+	SV_UpdateTemperatureState();
 	SV_CheckAllEnts ();
 
 	svgame.globals->time = sv.time;
