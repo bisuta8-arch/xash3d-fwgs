@@ -39,12 +39,16 @@ By default, each fabric map selects its own profile through its alpha channel. S
 - `r_soulness_fabric_detail 0..2` — micro-weave contrast.
 - `r_soulness_fabric_sheen 0..2` — anisotropic fiber highlight.
 - `r_soulness_fabric_sss 0..2` — soft back-scattering.
+- `r_soulness_fabric_wind 0..2` — animated wind-driven fold shading.
+- `r_soulness_fabric_wind_speed 0..4` — speed of the wind pattern.
+- `r_soulness_fabric_motion 0..2` — additional animated fold intensity.
+- `r_soulness_fabric_water 0..1` — wetness response: darkening, lower roughness and stronger sheen.
 
 ## Rendering details
 
-The shader derives a tangent frame from screen-space position and UV derivatives, so it does not require changing the MDL vertex format. It uses that tangent for an anisotropic highlight, adds subtle UV-frequency weave modulation, adjusts roughness by profile, and adds a restrained back-light response.
+The shader derives a tangent frame from screen-space position and UV derivatives, so it does not require changing the MDL vertex format. It uses that tangent for an anisotropic highlight, adds subtle UV-frequency weave modulation, adjusts roughness by profile, and adds a restrained back-light response. Animated wind and motion controls add time-varying fold/crease shading in the fabric tangent frame. Wetness darkens the fabric, lowers roughness and adds a soft wet sheen.
 
-This is a visual material approximation, not physical cloth simulation or haptic feedback. It does not deform garments or generate cloth folds; those require model/animation data or a separate simulation system.
+This remains a visual material approximation, not physical cloth simulation or haptic feedback. The current dynamic folds are shader-based surface shading: they do not move MDL vertices, change garment silhouettes, or collide with the body. True cloth deformation, wind-driven vertex motion and water weight require dedicated cloth geometry/weights or a separate simulation system. Wind and wetness are currently renderer controls, not automatically sampled from world weather or water volumes.
 
 ## Compatibility
 
