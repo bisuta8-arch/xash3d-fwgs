@@ -12,13 +12,13 @@ The texture is RGBA:
 - **R — fabric mask:** 0 = no fabric response, 255 = full fabric response.
 - **G — weave strength:** controls the visibility of the micro-weave.
 - **B — fiber sheen:** controls the directional fiber highlight.
-- **A — thickness:** controls the soft back-scattering contribution.
+- **A — material profile:** encode profile 0–6 as grayscale values 0, 43, 85, 128, 170, 213 or 255. This lets different model textures use different fabric types in the same scene.
 
 The map is loaded through the existing studio PBR material lookup. It is sampled only when a free texture unit is available; the shader falls back cleanly when the map cannot be bound.
 
 ## Fabric profiles
 
-Set `r_soulness_fabric_type` to choose the global profile:
+By default, each fabric map selects its own profile through its alpha channel. Set `r_soulness_fabric_type` to override the profile globally:
 
 | Value | Profile | Visual response |
 |---:|---|---|
@@ -33,7 +33,8 @@ Set `r_soulness_fabric_type` to choose the global profile:
 ## Controls
 
 - `r_soulness_fabric 1` — enable fabric shading.
-- `r_soulness_fabric_type 0..6` — select the material profile.
+- `r_soulness_fabric_type -1` — use per-texture profiles from `_fabric.tga` (default).
+- `r_soulness_fabric_type 0..6` — override all fabric maps with one profile.
 - `r_soulness_fabric_intensity 0..2` — overall fabric response.
 - `r_soulness_fabric_detail 0..2` — micro-weave contrast.
 - `r_soulness_fabric_sheen 0..2` — anisotropic fiber highlight.
