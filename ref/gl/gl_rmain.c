@@ -1183,6 +1183,7 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	glstate_t savedGLState;
 	gl_rendertarget_t *target;
 	cl_entity_t preview;
+	cl_entity_t *source;
 	vec3_t center, extents;
 	GLint old_fbo, old_matrix_mode, old_viewport[4], old_active_texture, old_program = 0;
 	GLfloat old_projection[16], old_modelview[16];
@@ -1190,7 +1191,13 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	float old_blend, distance;
 	int x, y, width, height;
 
-	if( !params || !params->active || !params->entity || !params->entity->model )
+	if( !params || !params->active )
+		return;
+
+	// Mode 0 inspects the HEV suit supplied by the client DLL. Mode 1
+	// snapshots the engine's live first-person weapon/viewmodel entity.
+	source = params->model_type == 1 ? tr.viewent : params->entity;
+	if( !source || !source->model || source->model->type != mod_studio )
 		return;
 
 	// This compatibility renderer pass uses the legacy attribute stack and
@@ -1236,21 +1243,24 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 	pglPushAttrib( GL_ALL_ATTRIB_BITS );
 
 	// Center the model around its bounds so rotation is around its visual center.
-	VectorAdd( params->entity->model->mins, params->entity->model->maxs, center );
+	VectorAdd( source->model->mins, source->model->maxs, center );
 	VectorScale( center, 0.5f, center );
-	VectorSubtract( params->entity->model->maxs, params->entity->model->mins, extents );
+	VectorSubtract( source->model->maxs, source->model->mins, extents );
 
-	preview = *params->entity;
+	preview = *source;
 	preview.player = 0;
 	preview.curstate.movetype = MOVETYPE_NONE;
 	preview.curstate.rendermode = kRenderNormal;
 	preview.curstate.renderfx = kRenderFxNone;
 	preview.curstate.renderamt = 255;
 	preview.curstate.scale = 1.0f;
-	preview.curstate.sequence = 0;
-	preview.curstate.frame = 0;
-	preview.curstate.framerate = 1.0f;
-	preview.curstate.animtime = gpGlobals->time;
+	if( params->model_type != 1 )
+	{
+		preview.curstate.sequence = 0;
+		preview.curstate.frame = 0;
+		preview.curstate.framerate = 1.0f;
+		preview.curstate.animtime = gpGlobals->time;
+	}
 	VectorSet( preview.origin, -center[0], -center[1], -center[2] );
 	VectorCopy( preview.origin, preview.curstate.origin );
 	VectorSet( preview.angles, params->pitch, params->yaw, 0.0f );
