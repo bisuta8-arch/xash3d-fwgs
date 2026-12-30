@@ -19,6 +19,14 @@ GNU General Public License for more details.
 #define GL_CURRENT_PROGRAM 0x8B8D
 #endif
 
+#ifndef GL_VIEWPORT
+#define GL_VIEWPORT 0x0BA2
+#endif
+
+#ifndef GL_ACTIVE_TEXTURE
+#define GL_ACTIVE_TEXTURE 0x84E0
+#endif
+
 #if !XASH_GLES || !XASH_GL_STATIC
 
 static gl_rendertarget_t hev_inspection_target;
