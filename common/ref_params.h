@@ -114,6 +114,7 @@ struct cl_entity_s;
 typedef struct hev_inspection_params_s
 {
 	int active;
+	int model_type; /* 0 = HEV suit, 1 = active first-person viewmodel */
 	struct cl_entity_s *entity;
 	float yaw;
 	float pitch;
