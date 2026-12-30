@@ -40,6 +40,10 @@ CVAR_DEFINE_AUTO( r_soulness_fabric_intensity, "1", FCVAR_GLCONFIG, "fabric surf
 CVAR_DEFINE_AUTO( r_soulness_fabric_detail, "1", FCVAR_GLCONFIG, "fabric weave microdetail intensity" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_sheen, "1", FCVAR_GLCONFIG, "fabric anisotropic sheen intensity" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_sss, "0.35", FCVAR_GLCONFIG, "fabric soft back-scattering intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_wind, "0.25", FCVAR_GLCONFIG, "animated fabric fold response to wind" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_wind_speed, "1", FCVAR_GLCONFIG, "fabric wind animation speed" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_motion, "0.25", FCVAR_GLCONFIG, "additional fabric motion and fold intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_water, "0", FCVAR_GLCONFIG, "fabric wetness response from 0 dry to 1 soaked" );
 
 static const vec3_t hullcolor[8] =
 {
@@ -198,6 +202,7 @@ static GLint studioPBRSSRStrength=-1, studioPBRProjection=-1;
 static GLint studioPBRFabricSampler=-1, studioPBRHasFabricMap=-1;
 static GLint studioPBRFabricType=-1, studioPBRFabricIntensity=-1, studioPBRFabricDetail=-1;
 static GLint studioPBRFabricSheen=-1, studioPBRFabricSSS=-1;
+static GLint studioPBRFabricTime=-1, studioPBRFabricWind=-1, studioPBRFabricMotion=-1, studioPBRFabricWater=-1;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
 
@@ -252,7 +257,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uAlbedo;uniform sampler2D uNormal;uniform sampler2D uRoughness;"
 		"uniform sampler2D uMetalness;uniform sampler2D uAO;uniform sampler2D uORM;"
 		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;uniform sampler2D uFabric;"
-		"uniform float uHasFabricMap;uniform float uFabricType;uniform float uFabricIntensity;uniform float uFabricDetail;uniform float uFabricSheen;uniform float uFabricSSS;"
+		"uniform float uHasFabricMap;uniform float uFabricType;uniform float uFabricIntensity;uniform float uFabricDetail;uniform float uFabricSheen;uniform float uFabricSSS;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;"
 		"uniform sampler2D uSceneColor;uniform sampler2D uSceneDepth;uniform float uSSRStrength;uniform mat4 uProjection;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;"
@@ -271,6 +276,13 @@ static qboolean R_StudioPBRInit( void )
 		"vec4 fabricData=texture2D(uFabric,vTexCoord);float fabricMask=uFabricIntensity*fabricData.r*uHasFabricMap;"
 		"float fabricWeave=mix(0.55,fabricData.g,uHasFabricMap);float fabricFiberSheen=mix(0.65,fabricData.b,uHasFabricMap);"
 		"float fabricThickness=0.65;float fabricType=uFabricType<0.0?floor(fabricData.a*6.0+0.5):uFabricType;"
+		"float fabricDynamic=fabricMask*clamp(uFabricMotion+uFabricWind.z,0.0,2.0);"
+		"vec2 windDir=normalize(uFabricWind.xy+vec2(0.0001,0.0001));"
+		"float windPhase=dot(vTexCoord,windDir)*24.0-uFabricTime*max(uFabricWind.z,0.0)*2.0;"
+		"float foldA=sin(windPhase+sin(vTexCoord.y*11.0+uFabricTime*0.7)*0.8);"
+		"float foldB=sin(windPhase*0.47+vTexCoord.y*19.0-uFabricTime*0.35);"
+		"float dynamicFold=(foldA*0.65+foldB*0.35)*fabricDynamic*0.035;"
+		"float wetness=clamp(uFabricWater,0.0,1.0)*fabricMask;"
 		"float profileRough=0.82;float profileSheen=0.22;float profileSSS=0.12;"
 		"if(fabricType>0.5&&fabricType<1.5){profileRough=0.94;profileSheen=0.10;profileSSS=0.22;}"
 		"else if(fabricType>1.5&&fabricType<2.5){profileRough=0.38;profileSheen=0.92;profileSSS=0.08;}"
@@ -279,6 +291,9 @@ static qboolean R_StudioPBRInit( void )
 		"else if(fabricType>4.5&&fabricType<5.5){profileRough=0.62;profileSheen=0.58;profileSSS=0.05;}"
 		"else if(fabricType>5.5){profileRough=0.88;profileSheen=0.28;profileSSS=0.18;}"
 		"r=mix(r,profileRough,fabricMask*0.72);"
+		"r=mix(r,max(0.08,r*(1.0-wetness*0.72)),wetness);"
+		"diffuse*=1.0-wetness*0.22;"
+		"N=normalize(N+(T*foldA+B*foldB)*dynamicFold);"
 		"float weaveSignal=sin(vTexCoord.x*420.0)*sin(vTexCoord.y*420.0);"
 		"diffuse*=1.0+weaveSignal*fabricWeave*uFabricDetail*fabricMask*0.025;"
 		"float hemiFactor=clamp(N.y*0.5+0.5,0.0,1.0);vec3 hemiGI=mix(uGroundColor,uSkyColor,hemiFactor);"
@@ -296,7 +311,8 @@ static qboolean R_StudioPBRInit( void )
 		"envReflection=envColor*F0*(0.15+envFresnel*0.85)*uEnvMapStrength*(1.0-r*0.65);}"
 		"vec3 L=normalize(vLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
 		"float fiberPower=mix(12.0,96.0,profileSheen);"
-		"float fiberHighlight=pow(max(abs(dot(H,T)),0.0),fiberPower)*ndotl*profileSheen*fabricFiberSheen*fabricMask*uFabricSheen;"
+		"float fiberHighlight=pow(max(abs(dot(H,T)),0.0),fiberPower)*ndotl*profileSheen*fabricFiberSheen*fabricMask*uFabricSheen*(1.0+wetness*1.8);"
+		"fiberHighlight+=pow(max(dot(N,H),0.0),mix(24.0,110.0,wetness))*ndotl*wetness*0.22;"
 		"vec3 fabricHighlight=a.rgb*fiberHighlight*(0.08+0.32*(1.0-r));"
 		"float fabricBacklight=max(dot(-N,L),0.0);"
 		"vec3 fabricSubsurface=a.rgb*fabricBacklight*profileSSS*fabricThickness*fabricMask*uFabricSSS;"
@@ -358,6 +374,10 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRFabricDetail=studioPBRGetUniformLocation(studioPBRProgram,"uFabricDetail");
 	studioPBRFabricSheen=studioPBRGetUniformLocation(studioPBRProgram,"uFabricSheen");
 	studioPBRFabricSSS=studioPBRGetUniformLocation(studioPBRProgram,"uFabricSSS");
+	studioPBRFabricTime=studioPBRGetUniformLocation(studioPBRProgram,"uFabricTime");
+	studioPBRFabricWind=studioPBRGetUniformLocation(studioPBRProgram,"uFabricWind");
+	studioPBRFabricMotion=studioPBRGetUniformLocation(studioPBRProgram,"uFabricMotion");
+	studioPBRFabricWater=studioPBRGetUniformLocation(studioPBRProgram,"uFabricWater");
 	studioPBRLightDir=studioPBRGetUniformLocation(studioPBRProgram,"uLightDir");
 	studioPBRSunStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSunStrength");
 	studioPBRSunLight=studioPBRGetUniformLocation(studioPBRProgram,"uSunLight");
@@ -500,6 +520,10 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRFabricDetail,bound(0.0f,r_soulness_fabric_detail.value,2.0f));
 	studioPBRUniform1f(studioPBRFabricSheen,bound(0.0f,r_soulness_fabric_sheen.value,2.0f));
 	studioPBRUniform1f(studioPBRFabricSSS,bound(0.0f,r_soulness_fabric_sss.value,2.0f));
+	studioPBRUniform1f(studioPBRFabricTime,(float)g_studio.time);
+	studioPBRUniform3f(studioPBRFabricWind,1.0f,0.35f,bound(0.0f,r_soulness_fabric_wind.value,2.0f)*bound(0.0f,r_soulness_fabric_wind_speed.value,4.0f));
+	studioPBRUniform1f(studioPBRFabricMotion,bound(0.0f,r_soulness_fabric_motion.value,2.0f));
+	studioPBRUniform1f(studioPBRFabricWater,bound(0.0f,r_soulness_fabric_water.value,1.0f));
 	studioPBRUniform1f(studioPBRHasRoughness,r?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasMetalness,m?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasAO,ao?1.0f:0.0f);
@@ -563,6 +587,7 @@ void R_StudioPBRShutdown( void )
 	studioPBRSceneColorSampler=studioPBRSceneDepthSampler=studioPBRSSRStrength=studioPBRProjection=-1;
 	studioPBRFabricSampler=studioPBRHasFabricMap=studioPBRFabricType=studioPBRFabricIntensity=-1;
 	studioPBRFabricDetail=studioPBRFabricSheen=studioPBRFabricSSS=-1;
+	studioPBRFabricTime=studioPBRFabricWind=studioPBRFabricMotion=studioPBRFabricWater=-1;
 	studioPBREmissiveSampler=-1;
 	studioPBRAPIReady=false;studioPBRTriedInit=false;
 }
@@ -599,6 +624,10 @@ void R_StudioInit( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_detail );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sheen );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sss );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_wind );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_wind_speed );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_motion );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_water );
 
 	g_studio.interpolate = true;
 	g_studio.framecount = 0;
