@@ -36,6 +36,7 @@ GNU General Public License for more details.
 #include "system.h"
 #include "com_model.h"
 #include "com_strings.h"
+#include "temperature.h"
 #include "crtlib.h"
 #include "cvar.h"
 #include "con_nprint.h"
