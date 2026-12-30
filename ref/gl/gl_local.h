@@ -397,6 +397,7 @@ enum
 	STUDIO_PBR_EMISSIVE,
 	STUDIO_PBR_ORM,
 	STUDIO_PBR_ENVMAP,
+	STUDIO_PBR_FABRIC,
 	STUDIO_PBR_MAP_COUNT
 };
 int R_StudioGetPBRTexture( int basetex, int map );
