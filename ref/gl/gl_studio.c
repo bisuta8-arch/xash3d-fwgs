@@ -206,6 +206,7 @@ static GLint studioPBRFabricType=-1, studioPBRFabricIntensity=-1, studioPBRFabri
 static GLint studioPBRFabricSheen=-1, studioPBRFabricSSS=-1;
 static GLint studioPBRFabricTime=-1, studioPBRFabricWind=-1, studioPBRFabricMotion=-1, studioPBRFabricWater=-1;
 static GLint studioPBRFabricDeform=-1, studioPBRFabricAmplitude=-1;
+static qboolean studioPBRVertexTextureSupport=false;
 static qboolean studioPBRAPIReady, studioPBRTriedInit;
 static GLint studioPBROldProgram;
 
@@ -253,18 +254,19 @@ static qboolean R_StudioPBRInit( void )
 		"varying vec3 vViewNormal;\n"
 		"varying vec4 vLighting;\n"
 		"varying vec3 vLightDir;uniform vec3 uLightDir;\n"
-		"uniform float uHasFabricMap;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;uniform float uFabricDeform;uniform float uFabricAmplitude;\n"
+		"uniform sampler2D uFabric;uniform float uHasFabricMap;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;uniform float uFabricDeform;uniform float uFabricAmplitude;\n"
 		"void main(){vec4 vertex=gl_Vertex;"
-		"if(uHasFabricMap>0.5&&uFabricDeform>0.5){"
+		"float fabricVertexMask=texture2D(uFabric,gl_MultiTexCoord0.xy).r; if(uHasFabricMap>0.5&&uFabricDeform>0.5&&fabricVertexMask>0.001){"
+		"float fabricVertexStrength=clamp(fabricVertexMask,0.0,1.0);
 		"vec2 windDir=normalize(uFabricWind.xy+vec2(0.0001,0.0001));"
 		"float phase=dot(gl_MultiTexCoord0.xy,windDir)*20.0-uFabricTime*max(uFabricWind.z,0.0)*2.0;"
 		"float wave=sin(phase+sin(gl_MultiTexCoord0.y*8.0+uFabricTime*0.65)*0.55);"
 		"float secondary=sin(phase*0.53+gl_MultiTexCoord0.x*13.0-uFabricTime*0.3);"
 		"float wetStiffness=1.0-clamp(uFabricWater,0.0,1.0)*0.72;"
 		"float strength=clamp(uFabricMotion+uFabricWind.z,0.0,2.0)*wetStiffness;"
-		"float displacement=(wave*0.7+secondary*0.3)*uFabricAmplitude*strength;"
+		"float displacement=(wave*0.7+secondary*0.3)*uFabricAmplitude*strength*fabricVertexStrength;"
 		"vertex.xyz+=normalize(gl_Normal)*displacement;"
-		"vertex.xyz+=vec3(windDir,0.0)*abs(wave)*uFabricAmplitude*strength*0.22;}"
+		"vertex.xyz+=vec3(windDir,0.0)*abs(wave)*uFabricAmplitude*strength*fabricVertexStrength*0.22;}"
 		"vec4 p=gl_ModelViewMatrix*vertex;gl_Position=gl_ProjectionMatrix*p;"
 		"vTexCoord=gl_MultiTexCoord0.xy;vViewPosition=p.xyz;"
 		"vViewNormal=normalize(gl_NormalMatrix*gl_Normal);vLightDir=normalize(gl_NormalMatrix*uLightDir);vLighting=gl_Color;}\n";
@@ -349,6 +351,9 @@ static qboolean R_StudioPBRInit( void )
 	if(studioPBRTriedInit) return studioPBRProgram!=0;
 	studioPBRTriedInit=true;
 	if(!GL_Support(GL_SHADER_GLSL100_EXT)||GL_MaxTextureUnits()<8||!R_StudioPBRLoadAPI()) return false;
+	GLint maxVertexTextureUnits=0;
+	pglGetIntegerv(GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS,&maxVertexTextureUnits);
+	studioPBRVertexTextureSupport=maxVertexTextureUnits>0;
 	vs=R_StudioPBRCompile(GL_VERTEX_SHADER_ARB,vertexSource); if(!vs) return false;
 	fs=R_StudioPBRCompile(GL_FRAGMENT_SHADER_ARB,fragmentSource);
 	if(!fs){studioPBRDeleteShader(vs);return false;}
@@ -541,7 +546,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform3f(studioPBRFabricWind,1.0f,0.35f,bound(0.0f,r_soulness_fabric_wind.value,2.0f)*bound(0.0f,r_soulness_fabric_wind_speed.value,4.0f));
 	studioPBRUniform1f(studioPBRFabricMotion,bound(0.0f,r_soulness_fabric_motion.value,2.0f));
 	studioPBRUniform1f(studioPBRFabricWater,bound(0.0f,r_soulness_fabric_water.value,1.0f));
-	studioPBRUniform1f(studioPBRFabricDeform,r_soulness_fabric_deform.value>0.0f?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRFabricDeform,(r_soulness_fabric_deform.value>0.0f&&studioPBRVertexTextureSupport)?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRFabricAmplitude,bound(0.0f,r_soulness_fabric_amplitude.value,2.0f));
 	studioPBRUniform1f(studioPBRHasRoughness,r?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasMetalness,m?1.0f:0.0f);
@@ -608,6 +613,7 @@ void R_StudioPBRShutdown( void )
 	studioPBRFabricDetail=studioPBRFabricSheen=studioPBRFabricSSS=-1;
 	studioPBRFabricTime=studioPBRFabricWind=studioPBRFabricMotion=studioPBRFabricWater=-1;
 	studioPBRFabricDeform=studioPBRFabricAmplitude=-1;
+	studioPBRVertexTextureSupport=false;
 	studioPBREmissiveSampler=-1;
 	studioPBRAPIReady=false;studioPBRTriedInit=false;
 }
