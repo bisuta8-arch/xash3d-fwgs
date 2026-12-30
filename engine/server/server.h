@@ -16,6 +16,8 @@ GNU General Public License for more details.
 #ifndef SERVER_H
 #define SERVER_H
 
+#include "temperature.h"
+
 #include "xash3d_mathlib.h"
 #include "edict.h"
 #include "eiface.h"
@@ -693,6 +695,8 @@ void SV_ChangeLevel( qboolean loadfromsavedgame, const char *mapname, const char
 const char *SV_GetLatestSave( void );
 void SV_InitSaveRestore( void );
 void SV_ClearGameState( void );
+
+const xash_temperature_state_t *SV_GetTemperatureState( void );
 
 //
 // sv_pmove.c
