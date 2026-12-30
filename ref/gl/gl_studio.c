@@ -257,7 +257,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uFabric;uniform float uHasFabricMap;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;uniform float uFabricDeform;uniform float uFabricAmplitude;\n"
 		"void main(){vec4 vertex=gl_Vertex;"
 		"float fabricVertexMask=texture2D(uFabric,gl_MultiTexCoord0.xy).r; if(uHasFabricMap>0.5&&uFabricDeform>0.5&&fabricVertexMask>0.001){"
-		"float fabricVertexStrength=clamp(fabricVertexMask,0.0,1.0);
+		"float fabricVertexStrength=clamp(fabricVertexMask,0.0,1.0);\n"
 		"vec2 windDir=normalize(uFabricWind.xy+vec2(0.0001,0.0001));"
 		"float phase=dot(gl_MultiTexCoord0.xy,windDir)*20.0-uFabricTime*max(uFabricWind.z,0.0)*2.0;"
 		"float wave=sin(phase+sin(gl_MultiTexCoord0.y*8.0+uFabricTime*0.65)*0.55);"
