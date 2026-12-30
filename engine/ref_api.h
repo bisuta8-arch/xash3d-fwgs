@@ -30,7 +30,7 @@ GNU General Public License for more details.
 #include "common/protocol.h"
 #include "cvardef.h"
 #include "q_client.h"
-#include "common/ref_params.h"
+#include "../common/ref_params.h"
 
 // RefAPI changelog:
 // 1. Initial release
