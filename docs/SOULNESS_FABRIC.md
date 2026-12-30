@@ -42,13 +42,15 @@ By default, each fabric map selects its own profile through its alpha channel. S
 - `r_soulness_fabric_wind 0..2` — animated wind-driven fold shading.
 - `r_soulness_fabric_wind_speed 0..4` — speed of the wind pattern.
 - `r_soulness_fabric_motion 0..2` — additional animated fold intensity.
-- `r_soulness_fabric_water 0..1` — wetness response: darkening, lower roughness and stronger sheen.
+- `r_soulness_fabric_water 0..1` — wetness response: darkening, lower roughness and stronger sheen; wetness also reduces vertex movement.
+- `r_soulness_fabric_deform 0|1` — enable/disable GPU vertex deformation for fabric-material studio meshes.
+- `r_soulness_fabric_amplitude 0..2` — maximum vertex displacement in model units.
 
 ## Rendering details
 
-The shader derives a tangent frame from screen-space position and UV derivatives, so it does not require changing the MDL vertex format. It uses that tangent for an anisotropic highlight, adds subtle UV-frequency weave modulation, adjusts roughness by profile, and adds a restrained back-light response. Animated wind and motion controls add time-varying fold/crease shading in the fabric tangent frame. Wetness darkens the fabric, lowers roughness and adds a soft wet sheen.
+The shader derives a tangent frame from screen-space position and UV derivatives, so it does not require changing the MDL vertex format. It uses that tangent for an anisotropic highlight, adds subtle UV-frequency weave modulation, adjusts roughness by profile, and adds a restrained back-light response. Animated wind and motion controls add time-varying fold/crease shading in the fabric tangent frame. In addition, the studio vertex shader applies a small procedural displacement to vertices of meshes whose material has a `_fabric` map; this changes the mesh silhouette rather than only its lighting. Wetness darkens the fabric, lowers roughness, adds a soft wet sheen and reduces the deformation amplitude.
 
-This remains a visual material approximation, not physical cloth simulation or haptic feedback. The current dynamic folds are shader-based surface shading: they do not move MDL vertices, change garment silhouettes, or collide with the body. True cloth deformation, wind-driven vertex motion and water weight require dedicated cloth geometry/weights or a separate simulation system. Wind and wetness are currently renderer controls, not automatically sampled from world weather or water volumes.
+This remains a procedural visual approximation, not a physical cloth solver or haptic feedback. Vertex displacement is generated on the GPU from UVs and time; it is not constrained by cloth topology, does not collide with the body or world, and does not calculate tension, gravity or water mass. It is enabled per studio mesh by the presence of its `_fabric` material map, while the map's red channel masks the fragment-level fabric shading. Wind and wetness are currently renderer controls, not automatically sampled from world weather or water volumes. A future physical solver would need explicit cloth regions/weights and collision constraints.
 
 ## Compatibility
 
