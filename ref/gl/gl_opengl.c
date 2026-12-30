@@ -57,7 +57,7 @@ CVAR_DEFINE_AUTO( r_soulness_godrays_weight, "0.4", FCVAR_GLCONFIG, "Soulness Go
 CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR material response for compatible studio models" );
 CVAR_DEFINE_AUTO( r_soulness_glossiness, "0", FCVAR_GLCONFIG, "enable glossiness texture maps for studio model materials" );
 CVAR_DEFINE_AUTO( r_soulness_reflection, "0", FCVAR_GLCONFIG, "enable environment reflections on studio models (0-1)" );
-CVAR_DEFINE_AUTO( r_soulness_reflection_intensity, "0", FCVAR_GLCONFIG, "set studio model environment reflection intensity (0-3)" );
+CVAR_DEFINE_AUTO( r_soulness_reflection_intensity, "0", FCVAR_GLCONFIG, "set studio model environment reflection intensity (0-7)" );
 CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "internal studio material environment-map reflection strength" );
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
 CVAR_DEFINE_AUTO( r_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sunlight on studio models (0-1)" );
