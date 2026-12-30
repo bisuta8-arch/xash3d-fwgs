@@ -35,7 +35,7 @@ typedef struct
 // never gonna change, just shut up const warning
 CVAR_DEFINE_AUTO( r_shadows, "0", 0, "draw ugly shadows" );
 CVAR_DEFINE_AUTO( r_soulness_fabric, "1", FCVAR_GLCONFIG, "enable tactile fabric shading for studio models" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_type, "0", FCVAR_GLCONFIG, "fabric profile: 0 cotton, 1 wool, 2 silk, 3 denim, 4 leather, 5 synthetic, 6 knit" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_type, "-1", FCVAR_GLCONFIG, "fabric profile override: -1 uses each fabric map, 0 cotton, 1 wool, 2 silk, 3 denim, 4 leather, 5 synthetic, 6 knit" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_intensity, "1", FCVAR_GLCONFIG, "fabric surface effect intensity" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_detail, "1", FCVAR_GLCONFIG, "fabric weave microdetail intensity" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_sheen, "1", FCVAR_GLCONFIG, "fabric anisotropic sheen intensity" );
@@ -270,14 +270,14 @@ static qboolean R_StudioPBRInit( void )
 		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);"
 		"vec4 fabricData=texture2D(uFabric,vTexCoord);float fabricMask=uFabricIntensity*fabricData.r*uHasFabricMap;"
 		"float fabricWeave=mix(0.55,fabricData.g,uHasFabricMap);float fabricFiberSheen=mix(0.65,fabricData.b,uHasFabricMap);"
-		"float fabricThickness=mix(0.65,fabricData.a,uHasFabricMap);"
+		"float fabricThickness=0.65;float fabricType=uFabricType<0.0?floor(fabricData.a*6.0+0.5):uFabricType;"
 		"float profileRough=0.82;float profileSheen=0.22;float profileSSS=0.12;"
-		"if(uFabricType>0.5&&uFabricType<1.5){profileRough=0.94;profileSheen=0.10;profileSSS=0.22;}"
-		"else if(uFabricType>1.5&&uFabricType<2.5){profileRough=0.38;profileSheen=0.92;profileSSS=0.08;}"
-		"else if(uFabricType>2.5&&uFabricType<3.5){profileRough=0.90;profileSheen=0.16;profileSSS=0.06;}"
-		"else if(uFabricType>3.5&&uFabricType<4.5){profileRough=0.58;profileSheen=0.32;profileSSS=0.04;}"
-		"else if(uFabricType>4.5&&uFabricType<5.5){profileRough=0.62;profileSheen=0.58;profileSSS=0.05;}"
-		"else if(uFabricType>5.5){profileRough=0.88;profileSheen=0.28;profileSSS=0.18;}"
+		"if(fabricType>0.5&&fabricType<1.5){profileRough=0.94;profileSheen=0.10;profileSSS=0.22;}"
+		"else if(fabricType>1.5&&fabricType<2.5){profileRough=0.38;profileSheen=0.92;profileSSS=0.08;}"
+		"else if(fabricType>2.5&&fabricType<3.5){profileRough=0.90;profileSheen=0.16;profileSSS=0.06;}"
+		"else if(fabricType>3.5&&fabricType<4.5){profileRough=0.58;profileSheen=0.32;profileSSS=0.04;}"
+		"else if(fabricType>4.5&&fabricType<5.5){profileRough=0.62;profileSheen=0.58;profileSSS=0.05;}"
+		"else if(fabricType>5.5){profileRough=0.88;profileSheen=0.28;profileSSS=0.18;}"
 		"r=mix(r,profileRough,fabricMask*0.72);"
 		"float weaveSignal=sin(vTexCoord.x*420.0)*sin(vTexCoord.y*420.0);"
 		"diffuse*=1.0+weaveSignal*fabricWeave*uFabricDetail*fabricMask*0.025;"
@@ -495,7 +495,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasNormal,n?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasFabricMap,fabricUnit>=0?1.0f:0.0f);
 	studioPBRUniform1i(studioPBRFabricSampler,fabricUnit>=0?fabricUnit:0);
-	studioPBRUniform1f(studioPBRFabricType,bound(0.0f,r_soulness_fabric_type.value,6.0f));
+	studioPBRUniform1f(studioPBRFabricType,bound(-1.0f,r_soulness_fabric_type.value,6.0f));
 	studioPBRUniform1f(studioPBRFabricIntensity,bound(0.0f,r_soulness_fabric_intensity.value,2.0f));
 	studioPBRUniform1f(studioPBRFabricDetail,bound(0.0f,r_soulness_fabric_detail.value,2.0f));
 	studioPBRUniform1f(studioPBRFabricSheen,bound(0.0f,r_soulness_fabric_sheen.value,2.0f));
