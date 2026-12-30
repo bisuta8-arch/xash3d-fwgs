@@ -23,6 +23,14 @@ GNU General Public License for more details.
 #define GL_CURRENT_PROGRAM 0x8B8D
 #endif
 
+#ifndef GL_VIEWPORT
+#define GL_VIEWPORT 0x0BA2
+#endif
+
+#ifndef GL_ACTIVE_TEXTURE
+#define GL_ACTIVE_TEXTURE 0x84E0
+#endif
+
 
 #define IsLiquidContents( cnt )	( cnt == CONTENTS_WATER || cnt == CONTENTS_SLIME || cnt == CONTENTS_LAVA )
 
@@ -1259,7 +1267,7 @@ void R_RenderHEVInspection( const hev_inspection_params_t *params )
 		preview.curstate.sequence = 0;
 		preview.curstate.frame = 0;
 		preview.curstate.framerate = 1.0f;
-		preview.curstate.animtime = gpGlobals->time;
+		preview.curstate.animtime = 0.0f;
 	}
 	VectorSet( preview.origin, -center[0], -center[1], -center[2] );
 	VectorCopy( preview.origin, preview.curstate.origin );
