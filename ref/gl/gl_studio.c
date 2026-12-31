@@ -333,7 +333,7 @@ static qboolean R_StudioPBRInit( void )
 		"envColor+=texture2D(uEnvMap,vec2(envUV.x,clamp(envUV.y+envBlur,0.0,1.0))).rgb;"
 		"envColor+=texture2D(uEnvMap,vec2(envUV.x,clamp(envUV.y-envBlur,0.0,1.0))).rgb;envColor*=0.2;"
 		"float envFresnel=pow(1.0-max(dot(N,V),0.0),5.0);"
-		"envReflection=envColor*F0*(0.15+envFresnel*0.85)*uEnvMapStrength*(1.0-r*0.65)*(uEnvMapStrength+uFabricReflection*clamp(fabricMask,0.0,1.0))/max(uEnvMapStrength,0.0001);}"
+		"envReflection=envColor*F0*(0.15+envFresnel*0.85)*(1.0-r*0.65)*(uEnvMapStrength+uFabricReflection*clamp(fabricMask,0.0,1.0));}"
 		"vec3 L=normalize(vLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
 		"float fiberPower=mix(12.0,96.0,profileSheen);"
 		"float fiberHighlight=pow(max(abs(dot(H,T)),0.0),fiberPower)*ndotl*profileSheen*fabricFiberSheen*fabricMask*uFabricSheen*(1.0+wetness*1.8);"
