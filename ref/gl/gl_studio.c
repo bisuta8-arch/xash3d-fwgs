@@ -533,7 +533,7 @@ void R_StudioPBRShutdown( void )
 	studioPBRGodRaysLight=-1;
 	studioPBRGI=studioPBRSkyColor=studioPBRGroundColor=-1;
 	studioPBRSceneColorSampler=studioPBRSceneDepthSampler=studioPBRSSRStrength=studioPBRProjection=-1;
-	studioPBRFabricSampler=studioPBRHasFabricMap=studioPBRFabricType=studioPBRFabricIntensity=-1;
+	studioPBRFabricSampler=studioPBRHasFabricMap=-1;
 	studioPBREmissiveSampler=-1;
 	studioPBRAPIReady=false;studioPBRTriedInit=false;
 }
