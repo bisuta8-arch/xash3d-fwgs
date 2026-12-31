@@ -14,6 +14,7 @@ GNU General Public License for more details.
 */
 
 #include "gl_local.h"
+#include "gl_soulness.h"
 #include "xash3d_mathlib.h"
 #include "const.h"
 #include "r_studioint.h"
@@ -1992,11 +1993,37 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		pglColorPointer( 4, GL_UNSIGNED_BYTE, 0, g_studio.arraycolor );
 	}
 
-	GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
-	pglDisableClientState( GL_VERTEX_ARRAY );
-	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
-	if( !( g_nForceFaceFlags & STUDIO_NF_CHROME ) )
-		pglDisableClientState( GL_COLOR_ARRAY );
+	qboolean soulness_active = false;
+
+	/* Preserve the fixed-function path for special, fogged and alpha-tested meshes. */
+	if( RI.currententity->curstate.rendermode == kRenderNormal &&
+		!glState.isFogEnabled && !pglIsEnabled( GL_ALPHA_TEST ) &&
+		!( g_nFaceFlags & ( STUDIO_NF_CHROME | STUDIO_NF_UV_COORDS )) &&
+		!( g_nForceFaceFlags & STUDIO_NF_CHROME ))
+	{
+		float modelview[16], projection[16];
+		Matrix4x4_ToArrayFloatGL( RI.modelviewMatrix, modelview );
+		Matrix4x4_ToArrayFloatGL( RI.projectionMatrix, projection );
+		soulness_active = GL_SoulnessStudioBegin(
+			(const float *)g_studio.arrayverts, (const float *)g_studio.arraycoord,
+			(const byte *)g_studio.arraycolor, (const float *)g_studio.arraynorms,
+			(const float *)g_studio.arraytangents, (const float *)g_studio.arraybitangents,
+			modelview, projection );
+	}
+
+	if( soulness_active )
+	{
+		GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
+		GL_SoulnessStudioEnd();
+	}
+	else
+	{
+		GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
+		pglDisableClientState( GL_VERTEX_ARRAY );
+		pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
+		if( !( g_nForceFaceFlags & STUDIO_NF_CHROME ) )
+			pglDisableClientState( GL_COLOR_ARRAY );
+	}
 }
 
 /*
