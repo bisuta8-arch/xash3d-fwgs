@@ -21,6 +21,11 @@ GNU General Public License for more details.
 #include "studio.h"
 #include "pm_local.h"
 
+/* ARB_vertex_shader enum; keep builds working with older GL headers. */
+#ifndef GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS_ARB
+#define GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS_ARB 0x8B4C
+#endif
+
 
 #define EVENT_CLIENT	5000	// less than this value it's a server-side studio events
 #define MAX_LOCALLIGHTS	4
@@ -352,7 +357,7 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRTriedInit=true;
 	if(!GL_Support(GL_SHADER_GLSL100_EXT)||GL_MaxTextureUnits()<8||!R_StudioPBRLoadAPI()) return false;
 	GLint maxVertexTextureUnits=0;
-	pglGetIntegerv(GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS,&maxVertexTextureUnits);
+	pglGetIntegerv(GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS_ARB,&maxVertexTextureUnits);
 	studioPBRVertexTextureSupport=maxVertexTextureUnits>0;
 	vs=R_StudioPBRCompile(GL_VERTEX_SHADER_ARB,vertexSource); if(!vs) return false;
 	fs=R_StudioPBRCompile(GL_FRAGMENT_SHADER_ARB,fragmentSource);
