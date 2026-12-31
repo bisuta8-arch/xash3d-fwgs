@@ -22,7 +22,6 @@ GNU General Public License for more details.
 #include "pm_local.h"
 
 /* ARB_vertex_shader enum; keep builds working with older GL headers. */
-#endif
 
 
 #define EVENT_CLIENT	5000	// less than this value it's a server-side studio events
