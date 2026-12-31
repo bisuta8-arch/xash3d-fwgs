@@ -112,7 +112,8 @@ typedef struct
 
 	// drawelements renderer
 	vec3_t			arrayverts[MAXSTUDIOVERTS];
-	vec2_t			arraycoord[MAXSTUDIOVERTS];
+	vec3_t		arraynorms[MAXSTUDIOVERTS];
+	vec2_t		arraycoord[MAXSTUDIOVERTS];
 	unsigned short	arrayelems[MAXSTUDIOVERTS*6];
 	GLubyte			arraycolor[MAXSTUDIOVERTS][4];
 	uint			numverts;
@@ -1788,6 +1789,7 @@ static void R_StudioBuildArrayNormalMesh( short *ptricmds, vec3_t *pstudionorms,
 			g_studio.arraycoord[g_studio.numverts][1] = ptricmds[3] * t;
 
 			VectorCopy( g_studio.verts[ptricmds[0]], g_studio.arrayverts[g_studio.numverts] );
+			VectorCopy( g_studio.norms[ptricmds[1]], g_studio.arraynorms[g_studio.numverts] );
 			g_studio.numverts++;
 		}
 	}
@@ -1827,6 +1829,7 @@ static void R_StudioBuildArrayFloatMesh( short *ptricmds, vec3_t *pstudionorms )
 			g_studio.arraycoord[g_studio.numverts][1] = HalfToFloat( ptricmds[3] );
 
 			VectorCopy( g_studio.verts[ptricmds[0]], g_studio.arrayverts[g_studio.numverts] );
+			VectorCopy( g_studio.norms[ptricmds[1]], g_studio.arraynorms[g_studio.numverts] );
 			g_studio.numverts++;
 		}
 	}
@@ -2010,9 +2013,15 @@ static void R_StudioDrawPoints( void )
 		for( int i = 0; i < numverts; i++ )
 			Matrix3x4_VectorTransform( g_studio.bonestransform[pvertbone[i]], pstudioverts[i], g_studio.verts[i] );
 
+		for( int i = 0; i < numnorms; i++ )
+			Matrix3x4_VectorRotate( g_studio.bonestransform[pnormbone[i]], pstudionorms[i], g_studio.norms[i] );
+
 		for( int i = 0; i < numverts; i++ )
 			R_LightStrength( pvertbone[i], pstudioverts[i], g_studio.lightpos[i] );
 	}
+
+	for( int i = 0; i < numnorms; i++ )
+		VectorNormalize( g_studio.norms[i] );
 
 	// generate shared normals for properly scaling glowing shell
 	if( RI.currententity->curstate.renderfx == kRenderFxGlowShell )
