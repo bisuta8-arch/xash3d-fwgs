@@ -202,6 +202,7 @@ static GLint studioPBRHasNormal=-1, studioPBRHasRoughness=-1, studioPBRHasMetaln
 static GLint studioPBRHasSpecular=-1, studioPBRHasGlossiness=-1;
 static GLint studioPBREnvMapSampler=-1, studioPBRHasEnvMap=-1, studioPBREnvMapStrength=-1, studioPBREnvMapAmbient=-1, studioPBREnvMapExtended=-1;
 static GLint studioPBRLightDir=-1, studioPBRSunStrength=-1, studioPBRSunLight=-1;
+static GLint studioPBRViewRight=-1, studioPBRViewUp=-1, studioPBRViewForward=-1;
 static GLint studioPBRGI=-1, studioPBRSkyColor=-1, studioPBRGroundColor=-1;
 static GLint studioPBRSunColor=-1, studioPBRSunIntensity=-1, studioPBRSunReflections=-1;
 static GLint studioPBRGodRaysLight=-1;
@@ -289,6 +290,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;uniform float uEnvMapAmbient;uniform float uEnvMapExtended;"
 		"uniform vec3 uLightDir;uniform vec3 uSkyColor;uniform vec3 uGroundColor;uniform float uGI;uniform vec3 uSunColor;uniform float uSunStrength;uniform float uSunLight;uniform float uSunIntensity;uniform float uSunReflections;uniform float uGodRaysLight;"
+		"uniform vec3 uViewRight;uniform vec3 uViewUp;uniform vec3 uViewForward;"
 		"varying vec2 vTexCoord;varying vec3 vViewPosition;varying vec3 vViewNormal;varying vec4 vLighting;varying vec3 vLightDir;"
 		"void main(){vec4 a=texture2D(uAlbedo,vTexCoord);vec3 N=normalize(vViewNormal);"
 		"vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);"
@@ -323,12 +325,14 @@ static qboolean R_StudioPBRInit( void )
 		"N=normalize(N+(T*foldA+B*foldB)*dynamicFold);"
 		"float weaveSignal=sin(vTexCoord.x*420.0)*sin(vTexCoord.y*420.0);"
 		"diffuse*=1.0+weaveSignal*fabricWeave*uFabricDetail*fabricMask*0.025;"
-		"float hemiFactor=clamp(N.y*0.5+0.5,0.0,1.0);vec3 hemiGI=mix(uGroundColor,uSkyColor,hemiFactor);"
+		"vec3 worldN=normalize(uViewRight*N.x+uViewUp*N.y-uViewForward*N.z);"
+		"float hemiFactor=clamp(worldN.z*0.5+0.5,0.0,1.0);vec3 hemiGI=mix(uGroundColor,uSkyColor,hemiFactor);"
 		"vec3 hemiDiffuse=a.rgb*hemiGI*clamp(uGI,0.0,1.5)*0.22;vec3 V=normalize(-vViewPosition);"
 		"float f=pow(1.0-max(dot(N,V),0.0),5.0);vec3 F0=mix(vec3(0.04),a.rgb,metal);F0*=mix(vec3(1.0),texture2D(uSpecular,vTexCoord).rgb,uHasSpecular);"
 		"vec3 sheen=F0*f*(0.10+(1.0-r)*0.55);"
 		"vec3 envReflection=vec3(0.0);if(uHasEnvMap>0.5){vec3 R=reflect(normalize(vViewPosition),N);"
-		"vec2 envUV=vec2(atan(R.z,R.x)*0.15915494+0.5,asin(clamp(R.y,-1.0,1.0))*0.31830989+0.5);"
+		"vec3 worldR=normalize(uViewRight*R.x+uViewUp*R.y-uViewForward*R.z);"
+		"vec2 envUV=vec2(atan(worldR.y,worldR.x)*0.15915494+0.5,asin(clamp(worldR.z,-1.0,1.0))*0.31830989+0.5);"
 		"float envBlur=r*0.035;vec3 envColor=texture2D(uEnvMap,envUV).rgb;"
 		"envColor+=texture2D(uEnvMap,vec2(fract(envUV.x+envBlur),clamp(envUV.y,0.0,1.0))).rgb;"
 		"envColor+=texture2D(uEnvMap,vec2(fract(envUV.x-envBlur),clamp(envUV.y,0.0,1.0))).rgb;"
@@ -438,6 +442,9 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRFabricDeform=studioPBRGetUniformLocation(studioPBRProgram,"uFabricDeform");
 	studioPBRFabricAmplitude=studioPBRGetUniformLocation(studioPBRProgram,"uFabricAmplitude");
 	studioPBRLightDir=studioPBRGetUniformLocation(studioPBRProgram,"uLightDir");
+	studioPBRViewRight=studioPBRGetUniformLocation(studioPBRProgram,"uViewRight");
+	studioPBRViewUp=studioPBRGetUniformLocation(studioPBRProgram,"uViewUp");
+	studioPBRViewForward=studioPBRGetUniformLocation(studioPBRProgram,"uViewForward");
 	studioPBRSunStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSunStrength");
 	studioPBRSunLight=studioPBRGetUniformLocation(studioPBRProgram,"uSunLight");
 	studioPBRGodRaysLight=studioPBRGetUniformLocation(studioPBRProgram,"uGodRaysLight");
@@ -571,6 +578,9 @@ static qboolean R_StudioPBRBegin( int basetex, int flags )
 
 	pglGetIntegerv(GL_CURRENT_PROGRAM,&studioPBROldProgram);
 	studioPBRUseProgram(studioPBRProgram);
+	studioPBRUniform3f(studioPBRViewRight,RI.vright[0],RI.vright[1],RI.vright[2]);
+	studioPBRUniform3f(studioPBRViewUp,RI.vup[0],RI.vup[1],RI.vup[2]);
+	studioPBRUniform3f(studioPBRViewForward,RI.vforward[0],RI.vforward[1],RI.vforward[2]);
 	studioPBRUniform1f(studioPBRHasNormal,n?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasFabricMap,fabricUnit>=0?1.0f:0.0f);
 	studioPBRUniform1i(studioPBRFabricSampler,fabricUnit>=0?fabricUnit:0);
@@ -650,6 +660,7 @@ void R_StudioPBRShutdown( void )
 	studioPBREnvMapSampler=studioPBRHasEnvMap=studioPBREnvMapStrength=studioPBREnvMapAmbient=studioPBREnvMapExtended=-1;
 	studioPBRHasSpecular=studioPBRHasGlossiness=studioPBRHasEmissive=-1;
 	studioPBRLightDir=studioPBRSunStrength=studioPBRSunLight=-1;
+	studioPBRViewRight=studioPBRViewUp=studioPBRViewForward=-1;
 	studioPBRSunColor=studioPBRSunIntensity=studioPBRSunReflections=-1;
 	studioPBRGodRaysLight=-1;
 	studioPBRGI=studioPBRSkyColor=studioPBRGroundColor=-1;
