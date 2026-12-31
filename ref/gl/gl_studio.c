@@ -435,7 +435,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!r_soulness_fabric.value&&!r_soulness_fabric_reflection.value
+	if(gl_renderer.value <= 0.0f
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)||basetex<=0||!R_StudioPBRInit())
@@ -449,7 +449,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	spec=R_StudioGetPBRTexture(basetex,STUDIO_PBR_SPECULAR);
 	gloss=r_soulness_glossiness.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS):0;
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
-	fabric=(r_soulness_fabric.value>0.0f||r_soulness_fabric_reflection.value>0.0f)?R_StudioGetPBRTexture(basetex,STUDIO_PBR_FABRIC):0;
+	fabric=R_StudioGetPBRTexture(basetex,STUDIO_PBR_FABRIC);
 	if(r_soulness_studio_ssr.value>0.0f && units>11 && GL_SoulnessCaptureStudioScene(&studioSceneColor,&studioSceneDepth,studioViewport))
 		studioSSR=true;
 
@@ -534,17 +534,17 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasNormal,n?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasFabricMap,fabricUnit>=0?1.0f:0.0f);
 	studioPBRUniform1i(studioPBRFabricSampler,fabricUnit>=0?fabricUnit:0);
-	studioPBRUniform1f(studioPBRFabricType,bound(-1.0f,r_soulness_fabric_type.value,6.0f));
-	studioPBRUniform1f(studioPBRFabricIntensity,bound(0.0f,r_soulness_fabric_intensity.value,2.0f));
-	studioPBRUniform1f(studioPBRFabricDetail,bound(0.0f,r_soulness_fabric_detail.value,2.0f));
-	studioPBRUniform1f(studioPBRFabricSheen,bound(0.0f,r_soulness_fabric_sheen.value,2.0f));
-	studioPBRUniform1f(studioPBRFabricSSS,bound(0.0f,r_soulness_fabric_sss.value,2.0f));
+	studioPBRUniform1f(studioPBRFabricType,-1.0f);
+	studioPBRUniform1f(studioPBRFabricIntensity,1.0f);
+	studioPBRUniform1f(studioPBRFabricDetail,1.0f);
+	studioPBRUniform1f(studioPBRFabricSheen,1.0f);
+	studioPBRUniform1f(studioPBRFabricSSS,0.35f);
 	studioPBRUniform1f(studioPBRFabricTime,(float)g_studio.time);
-	studioPBRUniform3f(studioPBRFabricWind,1.0f,0.35f,bound(0.0f,r_soulness_fabric_wind.value,2.0f)*bound(0.0f,r_soulness_fabric_wind_speed.value,4.0f));
-	studioPBRUniform1f(studioPBRFabricMotion,bound(0.0f,r_soulness_fabric_motion.value,2.0f));
-	studioPBRUniform1f(studioPBRFabricWater,bound(0.0f,r_soulness_fabric_water.value,1.0f));
-	studioPBRUniform1f(studioPBRFabricDeform,(r_soulness_fabric_deform.value>0.0f&&studioPBRVertexTextureSupport)?1.0f:0.0f);
-	studioPBRUniform1f(studioPBRFabricAmplitude,bound(0.0f,r_soulness_fabric_amplitude.value,2.0f));
+	studioPBRUniform3f(studioPBRFabricWind,1.0f,0.35f,0.25f);
+	studioPBRUniform1f(studioPBRFabricMotion,0.25f);
+	studioPBRUniform1f(studioPBRFabricWater,0.0f);
+	studioPBRUniform1f(studioPBRFabricDeform,studioPBRVertexTextureSupport?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRFabricAmplitude,0.35f);
 	studioPBRUniform1f(studioPBRHasRoughness,r?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasMetalness,m?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRHasAO,ao?1.0f:0.0f);
@@ -645,20 +645,8 @@ void R_StudioInit( void )
 #endif
 
 	Matrix3x4_LoadIdentity( g_studio.rotationmatrix );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_reflection );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_reflection_intensity );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_type );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_intensity );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_detail );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sheen );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sss );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_wind );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_wind_speed );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_motion );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_water );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_deform );
-	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_amplitude );
 
 	g_studio.interpolate = true;
 	g_studio.framecount = 0;
