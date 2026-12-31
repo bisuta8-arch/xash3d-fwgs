@@ -51,6 +51,7 @@ CVAR_DEFINE_AUTO( r_soulness_fabric_motion, "0.25", FCVAR_GLCONFIG, "additional 
 CVAR_DEFINE_AUTO( r_soulness_fabric_water, "0", FCVAR_GLCONFIG, "fabric wetness response from 0 dry to 1 soaked" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_deform, "1", FCVAR_GLCONFIG, "enable GPU vertex deformation for fabric studio meshes" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_amplitude, "0.35", FCVAR_GLCONFIG, "maximum fabric vertex displacement in model units" );
+CVAR_DEFINE_AUTO( r_soulness_reflection_flatshade, "0", FCVAR_GLCONFIG, "additional reflections on flat-shaded studio surfaces (0 off, 1 normal, 2 strong)" );
 
 static const vec3_t hullcolor[8] =
 {
@@ -208,6 +209,7 @@ static GLint studioPBRSceneColorSampler=-1, studioPBRSceneDepthSampler=-1;
 static GLint studioPBRSSRStrength=-1, studioPBRProjection=-1;
 static GLint studioPBRVolumetricReflection=-1, studioPBRVolumetricIntensity=-1;
 static GLint studioPBRVolumetricDistance=-1, studioPBRVolumetricQuality=-1, studioPBRVolumetricThickness=-1;
+static GLint studioPBRReflectionFlatshade=-1;
 static GLint studioPBRFabricSampler=-1, studioPBRHasFabricMap=-1;
 static GLint studioPBRFabricType=-1, studioPBRFabricIntensity=-1, studioPBRFabricDetail=-1;
 static GLint studioPBRFabricSheen=-1, studioPBRFabricSSS=-1;
@@ -283,7 +285,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;uniform sampler2D uFabric;"
 		"uniform float uHasFabricMap;uniform float uFabricType;uniform float uFabricIntensity;uniform float uFabricDetail;uniform float uFabricSheen;uniform float uFabricSSS;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;"
 		"uniform sampler2D uSceneColor;uniform sampler2D uSceneDepth;uniform float uSSRStrength;uniform mat4 uProjection;"
-		"uniform float uVolumetricReflection;uniform float uVolumetricIntensity;uniform float uVolumetricDistance;uniform float uVolumetricQuality;uniform float uVolumetricThickness;"
+		"uniform float uVolumetricReflection;uniform float uVolumetricIntensity;uniform float uVolumetricDistance;uniform float uVolumetricQuality;uniform float uVolumetricThickness;uniform float uReflectionFlatshade;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;uniform float uEnvMapAmbient;uniform float uEnvMapExtended;"
 		"uniform vec3 uLightDir;uniform vec3 uSkyColor;uniform vec3 uGroundColor;uniform float uGI;uniform vec3 uSunColor;uniform float uSunStrength;uniform float uSunLight;uniform float uSunIntensity;uniform float uSunReflections;uniform float uGodRaysLight;"
@@ -373,7 +375,7 @@ static qboolean R_StudioPBRInit( void )
 		"float volumeFresnel=pow(1.0-max(dot(N,V),0.0),5.0);"
 		"volumetricReflection=volumeColor*F0*(0.15+volumeFresnel*0.85)*(1.0-r*0.75)*uVolumetricIntensity*hitConfidence*volumeDistanceFade*volumeEdgeFade.x*volumeEdgeFade.y;}}"
 
-		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+fabricHighlight+fabricSubsurface+sun+godRaySun+envReflection+ssrColor+volumetricReflection+emissive,a.a*vLighting.a);}";
+		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+fabricHighlight+fabricSubsurface+sun+godRaySun+(envReflection+ssrColor+volumetricReflection)*uReflectionFlatshade+emissive,a.a*vLighting.a);}";
 	GLuint vs,fs; GLint linked=GL_FALSE;
 	if(studioPBRTriedInit) return studioPBRProgram!=0;
 	studioPBRTriedInit=true;
@@ -420,6 +422,7 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRVolumetricDistance=studioPBRGetUniformLocation(studioPBRProgram,"uVolumetricDistance");
 	studioPBRVolumetricQuality=studioPBRGetUniformLocation(studioPBRProgram,"uVolumetricQuality");
 	studioPBRVolumetricThickness=studioPBRGetUniformLocation(studioPBRProgram,"uVolumetricThickness");
+	studioPBRReflectionFlatshade=studioPBRGetUniformLocation(studioPBRProgram,"uReflectionFlatshade");
 		studioPBRProjection=studioPBRGetUniformLocation(studioPBRProgram,"uProjection");
 	studioPBRFabricSampler=studioPBRGetUniformLocation(studioPBRProgram,"uFabric");
 	studioPBRHasFabricMap=studioPBRGetUniformLocation(studioPBRProgram,"uHasFabricMap");
@@ -457,7 +460,7 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRUseProgram(oldProgram);
 	return true;
 }
-static qboolean R_StudioPBRBegin( int basetex )
+static qboolean R_StudioPBRBegin( int basetex, int flags )
 {
 	int n,r,m,ao,orm,spec,gloss,emissive,envmap,fabric,envmapUnit=-1,emissiveUnit=-1,fabricUnit=-1;
 	vec3_t sunDirection, sunColor;
@@ -601,6 +604,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRVolumetricDistance,bound(1.0f,r_soulness_studio_volumetric_reflections_distance.value,256.0f));
 	studioPBRUniform1f(studioPBRVolumetricQuality,bound(1.0f,r_soulness_studio_volumetric_reflections_quality.value,4.0f));
 	studioPBRUniform1f(studioPBRVolumetricThickness,bound(0.001f,r_soulness_studio_volumetric_reflections_thickness.value,0.08f));
+	studioPBRUniform1f(studioPBRReflectionFlatshade,FBitSet(flags,STUDIO_NF_FLATSHADE)?(1.0f+bound(0.0f,r_soulness_reflection_flatshade.value,2.0f)):1.0f);
 	if(studioSSR)
 	{
 		studioPBRUniformMatrix4fv(studioPBRProjection,1,GL_FALSE,studioProjection);
@@ -2696,7 +2700,7 @@ static void R_StudioDrawPoints( void )
 		if( !r_lightmap->value && !pglIsEnabled( GL_FOG ) && R_ModelOpaque( RI.currententity->curstate.rendermode )
 			&& RI.currententity->curstate.renderfx != kRenderFxGlowShell
 			&& !FBitSet( g_nFaceFlags, STUDIO_NF_CHROME|STUDIO_NF_ADDITIVE ))
-			pbrActive = R_StudioPBRBegin( R_StudioPBRBaseTexture( pskinref[pmesh->skinref] ));
+			pbrActive = R_StudioPBRBegin( R_StudioPBRBaseTexture( pskinref[pmesh->skinref] ), g_nFaceFlags );
 
 		R_StudioSubmitMesh( ptricmds, pstudionorms, s, t, shellscale, 0 );
 		if( pbrActive ) R_StudioPBREnd();
