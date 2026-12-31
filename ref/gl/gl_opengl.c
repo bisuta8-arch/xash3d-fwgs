@@ -1254,6 +1254,13 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
 	gEngfuncs.Cvar_RegisterVariable( &r_scene_scale );
 
+#if XASH_GLES && XASH_GL4ES
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_envmap );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_normal );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio );
+#endif
+
 	gEngfuncs.Cvar_RegisterVariable( &gl_extensions );
 	gEngfuncs.Cvar_RegisterVariable( &gl_texture_nearest );
 	gEngfuncs.Cvar_RegisterVariable( &gl_lightmap_nearest );
