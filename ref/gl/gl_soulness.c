@@ -79,11 +79,7 @@ void GL_SoulnessFreeStudioMaterial( int base_texture )
 }
 
 
-/*
- * Keep this first program deliberately minimal. It validates the complete
- * GLSL ES 1.00 compile/link path before material effects are introduced.
- * The standalone .vert/.frag files mirror these sources for readability.
- */
+/* GLSL ES 1.00 Studio material shader. Standalone shader files mirror it. */
 static const GLcharARB gl_soulness_vertex_source[] =
 	"#version 100\n"
 	"attribute vec3 aPosition;\n"
@@ -99,9 +95,11 @@ static const GLcharARB gl_soulness_vertex_source[] =
 	"varying vec3 vNormal;\n"
 	"varying vec3 vTangent;\n"
 	"varying vec3 vBitangent;\n"
+	"varying vec3 vViewDir;\n"
 	"void main(void)\n"
 	"{\n"
 	"    vec4 eyePosition = uModelView * vec4(aPosition, 1.0);\n"
+	"    vViewDir = -eyePosition.xyz;\n"
 	"    gl_Position = uProjection * eyePosition;\n"
 	"    vTexCoord = aTexCoord;\n"
 	"    vColor = aColor;\n"
@@ -207,6 +205,12 @@ void GL_SoulnessInit( void )
 
 	if( gl_soulness_initialized )
 		return;
+
+	if( GL_MaxTextureUnits() < 4 )
+	{
+		gEngfuncs.Con_Printf( "Soulness: four texture units are required; Studio effects disabled\\n" );
+		return;
+	}
 
 	if( !GL_Support( GL_SHADER_GLSL100_EXT ))
 	{
