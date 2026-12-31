@@ -1873,7 +1873,7 @@ g_studio.ambientlight +=
 		vec3_t sunDirection, sunColor;
 		float sunIntensity = 1.0f;
 		R_SunDaytimeGet( sunDirection, sunColor, &sunIntensity, NULL );
-		g_studio.ambientlight += 12.0f * bound( 0.0f, r_sun_ambient.value, 3.0f ) * sunIntensity;
+		g_studio.ambientlight += 12.0f * bound( 0.0f, r_sun_ambient.value, 12.0f ) * sunIntensity;
 	}
 #endif
 	g_studio.shadelight = plight->shadelight;
