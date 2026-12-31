@@ -39,20 +39,8 @@ typedef struct
 
 // never gonna change, just shut up const warning
 CVAR_DEFINE_AUTO( r_shadows, "0", 0, "draw ugly shadows" );
-CVAR_DEFINE_AUTO( r_soulness_fabric, "1", FCVAR_GLCONFIG, "enable tactile fabric shading for studio models" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_reflection, "0", FCVAR_GLCONFIG, "enable environment reflections on fabric studio materials (0-1)" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_reflection_intensity, "3", FCVAR_GLCONFIG, "fabric environment reflection intensity (0-3)" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_type, "-1", FCVAR_GLCONFIG, "fabric profile override: -1 uses each fabric map, 0 cotton, 1 wool, 2 silk, 3 denim, 4 leather, 5 synthetic, 6 knit" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_intensity, "1", FCVAR_GLCONFIG, "fabric surface effect intensity" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_detail, "1", FCVAR_GLCONFIG, "fabric weave microdetail intensity" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_sheen, "1", FCVAR_GLCONFIG, "fabric anisotropic sheen intensity" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_sss, "0.35", FCVAR_GLCONFIG, "fabric soft back-scattering intensity" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_wind, "0.25", FCVAR_GLCONFIG, "animated fabric fold response to wind" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_wind_speed, "1", FCVAR_GLCONFIG, "fabric wind animation speed" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_motion, "0.25", FCVAR_GLCONFIG, "additional fabric motion and fold intensity" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_water, "0", FCVAR_GLCONFIG, "fabric wetness response from 0 dry to 1 soaked" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_deform, "1", FCVAR_GLCONFIG, "enable GPU vertex deformation for fabric studio meshes" );
-CVAR_DEFINE_AUTO( r_soulness_fabric_amplitude, "0.35", FCVAR_GLCONFIG, "maximum fabric vertex displacement in model units" );
 
 static const vec3_t hullcolor[8] =
 {
