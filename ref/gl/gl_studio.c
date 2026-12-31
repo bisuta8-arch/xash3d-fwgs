@@ -1965,7 +1965,10 @@ static void R_StudioBuildTangentBasis( uint startverts, uint startelems )
 		}
 		VectorNormalize( tangent );
 		VectorCopy( tangent, g_studio.arraytangents[i] );
-		CrossProduct( normal, tangent, g_studio.arraybitangents[i] );
+		CrossProduct( normal, tangent, axis );
+		if( DotProduct( axis, g_studio.arraybitangents[i] ) < 0.0f )
+			VectorScale( axis, -1.0f, axis );
+		VectorCopy( axis, g_studio.arraybitangents[i] );
 		VectorNormalize( g_studio.arraybitangents[i] );
 	}
 }
