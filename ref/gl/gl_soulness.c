@@ -12,6 +12,59 @@ static GLhandleARB gl_soulness_program;
 static GLint gl_soulness_modelview_location = -1, gl_soulness_projection_location = -1, gl_soulness_base_location = -1;
 static GLint gl_soulness_attrib[6] = { -1, -1, -1, -1, -1, -1 };
 
+/* Optional Studio material maps, indexed by the base GL texture ID. */
+typedef struct soulness_studio_material_s
+{
+	int normal;
+	int envmap;
+	int fabric;
+} soulness_studio_material_t;
+
+static soulness_studio_material_t gl_soulness_studio_materials[MAX_TEXTURES];
+
+void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, const char *texturename )
+{
+	char path[256];
+	const char *suffixes[3] = { "_normal.tga", "_envmap.tga", "_fabric.tga" };
+	int *slots[3];
+	int i;
+
+	if( base_texture <= 0 || base_texture >= MAX_TEXTURES || !modelname || !texturename )
+		return;
+
+	slots[0] = &gl_soulness_studio_materials[base_texture].normal;
+	slots[1] = &gl_soulness_studio_materials[base_texture].envmap;
+	slots[2] = &gl_soulness_studio_materials[base_texture].fabric;
+
+	for( i = 0; i < 3; i++ )
+	{
+		if( *slots[i] )
+		{
+			GL_FreeTexture( *slots[i] );
+			*slots[i] = 0;
+		}
+		if( !R_SearchForTextureReplacement( path, sizeof( path ), modelname,
+			"materials/%s/%s%s", modelname, texturename, suffixes[i] ))
+			continue;
+		*slots[i] = GL_LoadTexture( path, NULL, 0, 0 );
+	}
+}
+
+void GL_SoulnessFreeStudioMaterial( int base_texture )
+{
+	soulness_studio_material_t *material;
+
+	if( base_texture <= 0 || base_texture >= MAX_TEXTURES )
+		return;
+
+	material = &gl_soulness_studio_materials[base_texture];
+	if( material->normal ) GL_FreeTexture( material->normal );
+	if( material->envmap ) GL_FreeTexture( material->envmap );
+	if( material->fabric ) GL_FreeTexture( material->fabric );
+	memset( material, 0, sizeof( *material ));
+}
+
+
 /*
  * Keep this first program deliberately minimal. It validates the complete
  * GLSL ES 1.00 compile/link path before material effects are introduced.
@@ -99,6 +152,9 @@ static GLhandleARB GL_SoulnessCompileShader( GLenum type, const GLcharARB *sourc
 
 	return shader;
 }
+
+void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, const char *texturename ) { }
+void GL_SoulnessFreeStudioMaterial( int base_texture ) { }
 
 void GL_SoulnessInit( void )
 {
