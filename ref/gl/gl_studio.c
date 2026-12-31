@@ -37,6 +37,18 @@ typedef struct
 
 // never gonna change, just shut up const warning
 CVAR_DEFINE_AUTO( r_shadows, "0", 0, "draw ugly shadows" );
+CVAR_DEFINE_AUTO( r_soulness_fabric, "0", FCVAR_GLCONFIG, "enable fabric material effects" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_amplitude, "0.35", FCVAR_GLCONFIG, "fabric deformation amplitude" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_deform, "1", FCVAR_GLCONFIG, "enable fabric deformation" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_detail, "1", FCVAR_GLCONFIG, "fabric detail intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_intensity, "1", FCVAR_GLCONFIG, "fabric material intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_motion, "0.25", FCVAR_GLCONFIG, "fabric motion intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_sheen, "1", FCVAR_GLCONFIG, "fabric sheen intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_sss, "0.35", FCVAR_GLCONFIG, "fabric subsurface scattering intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_type, "-1", FCVAR_GLCONFIG, "fabric material profile (-1 automatic)" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_water, "0", FCVAR_GLCONFIG, "fabric moisture effect" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_wind, "0.25", FCVAR_GLCONFIG, "fabric wind influence" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_wind_speed, "1", FCVAR_GLCONFIG, "fabric wind speed" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_reflection, "0", FCVAR_GLCONFIG, "enable environment reflections on fabric studio materials (0-1)" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_reflection_intensity, "3", FCVAR_GLCONFIG, "fabric environment reflection intensity (0-3)" );
 
@@ -564,6 +576,18 @@ void R_StudioInit( void )
 #endif
 
 	Matrix3x4_LoadIdentity( g_studio.rotationmatrix );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_amplitude );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_deform );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_detail );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_intensity );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_motion );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sheen );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sss );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_type );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_water );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_wind );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_wind_speed );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_reflection );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_reflection_intensity );
 
