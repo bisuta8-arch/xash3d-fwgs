@@ -853,7 +853,7 @@ extern convar_t	r_soulness_glossiness;
 extern convar_t	r_soulness_reflection;
 extern convar_t	r_soulness_reflection_intensity;
 extern convar_t	r_soulness_reflection_ambient;
-extern cvar_t r_soulness_reflection_extended;
+extern convar_t r_soulness_reflection_extended;
 extern convar_t	r_soulness_envmap;
 extern convar_t	r_soulness_studio_sun;
 extern convar_t	r_studio_sun;
