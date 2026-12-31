@@ -21,6 +21,15 @@ typedef struct soulness_studio_material_s
 } soulness_studio_material_t;
 
 static soulness_studio_material_t gl_soulness_studio_materials[MAX_TEXTURES];
+static unsigned short gl_soulness_material_refs[MAX_TEXTURES];
+
+static void GL_SoulnessReleaseMaterialTexture( int texnum )
+{
+	if( texnum <= 0 || texnum >= MAX_TEXTURES || !gl_soulness_material_refs[texnum] )
+		return;
+	if( --gl_soulness_material_refs[texnum] == 0 )
+		GL_FreeTexture( texnum );
+}
 
 void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, const char *texturename )
 {
@@ -40,13 +49,15 @@ void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, con
 	{
 		if( *slots[i] )
 		{
-			GL_FreeTexture( *slots[i] );
+			GL_SoulnessReleaseMaterialTexture( *slots[i] );
 			*slots[i] = 0;
 		}
 		if( !R_SearchForTextureReplacement( path, sizeof( path ), modelname,
 			"materials/%s/%s%s", modelname, texturename, suffixes[i] ))
 			continue;
 		*slots[i] = GL_LoadTexture( path, NULL, 0, 0 );
+		if( *slots[i] > 0 && *slots[i] < MAX_TEXTURES && gl_soulness_material_refs[*slots[i]] < 65535 )
+			gl_soulness_material_refs[*slots[i]]++;
 	}
 }
 
@@ -58,9 +69,9 @@ void GL_SoulnessFreeStudioMaterial( int base_texture )
 		return;
 
 	material = &gl_soulness_studio_materials[base_texture];
-	if( material->normal ) GL_FreeTexture( material->normal );
-	if( material->envmap ) GL_FreeTexture( material->envmap );
-	if( material->fabric ) GL_FreeTexture( material->fabric );
+	GL_SoulnessReleaseMaterialTexture( material->normal );
+	GL_SoulnessReleaseMaterialTexture( material->envmap );
+	GL_SoulnessReleaseMaterialTexture( material->fabric );
 	memset( material, 0, sizeof( *material ));
 }
 
