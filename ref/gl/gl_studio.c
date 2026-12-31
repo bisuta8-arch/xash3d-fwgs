@@ -595,7 +595,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBREnvMapExtended,bound(0.0f,r_soulness_reflection_extended.value,2.0f));
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
-	studioPBRUniform1f(studioPBRSSRStrength,studioSSR?bound(0.0f,r_soulness_studio_ssr_intensity.value,3.0f):0.0f);
+	studioPBRUniform1f(studioPBRSSRStrength,studioSSR&&r_soulness_studio_ssr.value>3.0f?bound(0.0f,r_soulness_studio_ssr_intensity.value,3.0f):0.0f);
 	studioPBRUniform1f(studioPBRVolumetricReflection,studioSSR&&r_soulness_studio_volumetric_reflections.value>0.001f?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRVolumetricIntensity,bound(0.0f,r_soulness_studio_volumetric_reflections_intensity.value,3.0f));
 	studioPBRUniform1f(studioPBRVolumetricDistance,bound(1.0f,r_soulness_studio_volumetric_reflections_distance.value,256.0f));
