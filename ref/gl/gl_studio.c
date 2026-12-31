@@ -435,10 +435,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if(gl_renderer.value <= 0.0f
-#if XASH_WIN32 && !XASH_GLES
-#endif
-		)||basetex<=0||!R_StudioPBRInit())
+	if(gl_renderer.value <= 0.0f || basetex<=0 || !R_StudioPBRInit())
 		return false;
 
 	n=R_StudioGetPBRTexture(basetex,STUDIO_PBR_NORMAL);
