@@ -153,9 +153,6 @@ static GLhandleARB GL_SoulnessCompileShader( GLenum type, const GLcharARB *sourc
 	return shader;
 }
 
-void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, const char *texturename ) { }
-void GL_SoulnessFreeStudioMaterial( int base_texture ) { }
-
 void GL_SoulnessInit( void )
 {
 	GLhandleARB vertex_shader, fragment_shader;
@@ -291,6 +288,8 @@ void GL_SoulnessShutdown( void )
 }
 #else
 void GL_SoulnessInit( void ) { }
+void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, const char *texturename ) { }
+void GL_SoulnessFreeStudioMaterial( int base_texture ) { }
 qboolean GL_SoulnessStudioBegin( const float *p, const float *t, const byte *c, const float *n, const float *a, const float *b, const float *m, const float *o ) { return false; }
 void GL_SoulnessStudioEnd( void ) { }
 void GL_SoulnessShutdown( void ) { }
