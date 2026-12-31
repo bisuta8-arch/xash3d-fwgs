@@ -113,6 +113,8 @@ typedef struct
 	// drawelements renderer
 	vec3_t			arrayverts[MAXSTUDIOVERTS];
 	vec3_t		arraynorms[MAXSTUDIOVERTS];
+	vec3_t		arraytangents[MAXSTUDIOVERTS];
+	vec3_t		arraybitangents[MAXSTUDIOVERTS];
 	vec2_t		arraycoord[MAXSTUDIOVERTS];
 	unsigned short	arrayelems[MAXSTUDIOVERTS*6];
 	GLubyte			arraycolor[MAXSTUDIOVERTS][4];
@@ -1890,9 +1892,81 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
 
 			g_studio.arraycoord[g_studio.numverts][0] = g_studio.chrome[idx][0] * s;
 			g_studio.arraycoord[g_studio.numverts][1] = g_studio.chrome[idx][1] * t;
+			VectorCopy( g_studio.norms[ptricmds[1]], g_studio.arraynorms[g_studio.numverts] );
 
 			g_studio.numverts++;
 		}
+	}
+}
+
+static void R_StudioBuildTangentBasis( uint startverts, uint startelems )
+{
+	uint i;
+
+	for( i = startverts; i < g_studio.numverts; i++ )
+	{
+		VectorClear( g_studio.arraytangents[i] );
+		VectorClear( g_studio.arraybitangents[i] );
+	}
+
+	for( i = startelems; i + 2 < g_studio.numelems; i += 3 )
+	{
+		unsigned int i0 = g_studio.arrayelems[i + 0];
+		unsigned int i1 = g_studio.arrayelems[i + 1];
+		unsigned int i2 = g_studio.arrayelems[i + 2];
+		vec3_t edge1, edge2, tangent, bitangent;
+		float du1, dv1, du2, dv2, determinant, invdet;
+
+		if( i0 < startverts || i1 < startverts || i2 < startverts ||
+			i0 >= g_studio.numverts || i1 >= g_studio.numverts || i2 >= g_studio.numverts )
+			continue;
+
+		VectorSubtract( g_studio.arrayverts[i1], g_studio.arrayverts[i0], edge1 );
+		VectorSubtract( g_studio.arrayverts[i2], g_studio.arrayverts[i0], edge2 );
+		du1 = g_studio.arraycoord[i1][0] - g_studio.arraycoord[i0][0];
+		dv1 = g_studio.arraycoord[i1][1] - g_studio.arraycoord[i0][1];
+		du2 = g_studio.arraycoord[i2][0] - g_studio.arraycoord[i0][0];
+		dv2 = g_studio.arraycoord[i2][1] - g_studio.arraycoord[i0][1];
+		determinant = du1 * dv2 - du2 * dv1;
+		if( determinant > -0.000001f && determinant < 0.000001f )
+			continue;
+
+		invdet = 1.0f / determinant;
+		VectorScale( edge1, dv2, tangent );
+		VectorMA( tangent, -dv1, edge2, tangent );
+		VectorScale( tangent, invdet, tangent );
+		VectorScale( edge2, du1, bitangent );
+		VectorMA( bitangent, -du2, edge1, bitangent );
+		VectorScale( bitangent, invdet, bitangent );
+
+		VectorAdd( g_studio.arraytangents[i0], tangent, g_studio.arraytangents[i0] );
+		VectorAdd( g_studio.arraytangents[i1], tangent, g_studio.arraytangents[i1] );
+		VectorAdd( g_studio.arraytangents[i2], tangent, g_studio.arraytangents[i2] );
+		VectorAdd( g_studio.arraybitangents[i0], bitangent, g_studio.arraybitangents[i0] );
+		VectorAdd( g_studio.arraybitangents[i1], bitangent, g_studio.arraybitangents[i1] );
+		VectorAdd( g_studio.arraybitangents[i2], bitangent, g_studio.arraybitangents[i2] );
+	}
+
+	for( i = startverts; i < g_studio.numverts; i++ )
+	{
+		vec3_t normal, tangent, axis;
+
+		VectorCopy( g_studio.arraynorms[i], normal );
+		VectorNormalize( normal );
+		VectorCopy( g_studio.arraytangents[i], tangent );
+		VectorMA( tangent, -DotProduct( tangent, normal ), normal, tangent );
+		if( DotProduct( tangent, tangent ) < 0.000001f )
+		{
+			if( fabs( normal[2] ) < 0.999f )
+				VectorSet( axis, 0.0f, 0.0f, 1.0f );
+			else
+				VectorSet( axis, 0.0f, 1.0f, 0.0f );
+			CrossProduct( axis, normal, tangent );
+		}
+		VectorNormalize( tangent );
+		VectorCopy( tangent, g_studio.arraytangents[i] );
+		CrossProduct( normal, tangent, g_studio.arraybitangents[i] );
+		VectorNormalize( g_studio.arraybitangents[i] );
 	}
 }
 
@@ -1900,6 +1974,8 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 {
 	if( g_studio.numelems == startelems )
 		return;
+
+	R_StudioBuildTangentBasis( startverts, startelems );
 
 	pglEnableClientState( GL_VERTEX_ARRAY );
 	pglVertexPointer( 3, GL_FLOAT, 12, g_studio.arrayverts );
