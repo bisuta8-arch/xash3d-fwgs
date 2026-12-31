@@ -10,6 +10,9 @@ CVAR_DEFINE_AUTO( r_soulness_studio, "0", FCVAR_GLCONFIG, "enable Soulness GLSL 
 static qboolean gl_soulness_initialized;
 static GLhandleARB gl_soulness_program;
 static GLint gl_soulness_modelview_location = -1, gl_soulness_projection_location = -1, gl_soulness_base_location = -1;
+static GLint gl_soulness_normal_location = -1, gl_soulness_envmap_location = -1, gl_soulness_fabric_location = -1;
+static GLint gl_soulness_has_normal_location = -1, gl_soulness_has_envmap_location = -1, gl_soulness_has_fabric_location = -1;
+static GLint gl_soulness_use_normal_location = -1, gl_soulness_use_envmap_location = -1, gl_soulness_use_fabric_location = -1;
 static GLint gl_soulness_attrib[6] = { -1, -1, -1, -1, -1, -1 };
 
 /* Optional Studio material maps, indexed by the base GL texture ID. */
@@ -111,11 +114,44 @@ static const GLcharARB gl_soulness_fragment_source[] =
 	"#version 100\n"
 	"precision mediump float;\n"
 	"uniform sampler2D uBaseTexture;\n"
+	"uniform sampler2D uNormalMap;\n"
+	"uniform sampler2D uEnvMap;\n"
+	"uniform sampler2D uFabricMap;\n"
+	"uniform float uHasNormal;\n"
+	"uniform float uHasEnvMap;\n"
+	"uniform float uHasFabric;\n"
+	"uniform float uUseNormal;\n"
+	"uniform float uUseEnvMap;\n"
+	"uniform float uUseFabric;\n"
 	"varying vec2 vTexCoord;\n"
 	"varying vec4 vColor;\n"
+	"varying vec3 vNormal;\n"
+	"varying vec3 vTangent;\n"
+	"varying vec3 vBitangent;\n"
+	"varying vec3 vViewDir;\n"
 	"void main(void)\n"
 	"{\n"
-	"    gl_FragColor = texture2D(uBaseTexture, vTexCoord) * vColor;\n"
+	" vec4 base = texture2D(uBaseTexture, vTexCoord) * vColor;\n"
+	" vec3 N = normalize(vNormal);\n"
+	" if (uHasNormal > 0.5 && uUseNormal > 0.5) {\n"
+	"  vec3 mapN = texture2D(uNormalMap, vTexCoord).xyz * 2.0 - 1.0;\n"
+	"  mat3 tbn = mat3(normalize(vTangent), normalize(vBitangent), N);\n"
+	"  N = normalize(tbn * mapN);\n"
+	" }\n"
+	" if (uHasFabric > 0.5 && uUseFabric > 0.5) {\n"
+	"  vec3 fabric = texture2D(uFabricMap, vTexCoord).rgb;\n"
+	"  float weave = 0.5 + 0.5 * sin(vTexCoord.x * 420.0) * sin(vTexCoord.y * 420.0);\n"
+	"  base.rgb *= mix(vec3(0.88), fabric * (0.92 + weave * 0.08), 0.35);\n"
+	" }\n"
+	" if (uHasEnvMap > 0.5 && uUseEnvMap > 0.5) {\n"
+	"  vec3 V = normalize(vViewDir);\n"
+	"  vec3 R = reflect(-V, N);\n"
+	"  vec2 envUV = vec2(atan(R.z, R.x) * 0.1591549 + 0.5, asin(clamp(R.y, -1.0, 1.0)) * 0.3183099 + 0.5);\n"
+	"  vec3 env = texture2D(uEnvMap, envUV).rgb;\n"
+	"  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 5.0);\n"
+	"  base.rgb = mix(base.rgb, env, clamp(0.12 + fresnel * 0.58, 0.0, 0.75));\n"
+	" }\n"
+	" gl_FragColor = base;\n"
 	"}\n";
 
 static void GL_SoulnessPrintObjectLog( GLhandleARB object, const char *label )
@@ -237,12 +273,21 @@ void GL_SoulnessInit( void )
 	gl_soulness_modelview_location = pglGetUniformLocationARB( gl_soulness_program, "uModelView" );
 	gl_soulness_projection_location = pglGetUniformLocationARB( gl_soulness_program, "uProjection" );
 	gl_soulness_base_location = pglGetUniformLocationARB( gl_soulness_program, "uBaseTexture" );
+	gl_soulness_normal_location = pglGetUniformLocationARB( gl_soulness_program, "uNormalMap" );
+	gl_soulness_envmap_location = pglGetUniformLocationARB( gl_soulness_program, "uEnvMap" );
+	gl_soulness_fabric_location = pglGetUniformLocationARB( gl_soulness_program, "uFabricMap" );
+	gl_soulness_has_normal_location = pglGetUniformLocationARB( gl_soulness_program, "uHasNormal" );
+	gl_soulness_has_envmap_location = pglGetUniformLocationARB( gl_soulness_program, "uHasEnvMap" );
+	gl_soulness_has_fabric_location = pglGetUniformLocationARB( gl_soulness_program, "uHasFabric" );
+	gl_soulness_use_normal_location = pglGetUniformLocationARB( gl_soulness_program, "uUseNormal" );
+	gl_soulness_use_envmap_location = pglGetUniformLocationARB( gl_soulness_program, "uUseEnvMap" );
+	gl_soulness_use_fabric_location = pglGetUniformLocationARB( gl_soulness_program, "uUseFabric" );
 
 	gl_soulness_initialized = true;
 	gEngfuncs.Con_Printf( "Soulness: Android GL4ES foundation initialized (GLSL ES 1.00 program linked)\n" );
 }
 
-qboolean GL_SoulnessStudioBegin( const float *positions, const float *texcoords, const byte *colors,
+qboolean GL_SoulnessStudioBegin( int base_texture, const float *positions, const float *texcoords, const byte *colors,
 	const float *normals, const float *tangents, const float *bitangents,
 	const float *modelview, const float *projection )
 {
@@ -250,6 +295,7 @@ qboolean GL_SoulnessStudioBegin( const float *positions, const float *texcoords,
 	const GLenum types[6] = { GL_FLOAT, GL_FLOAT, GL_UNSIGNED_BYTE, GL_FLOAT, GL_FLOAT, GL_FLOAT };
 	const GLvoid *data[6] = { positions, texcoords, colors, normals, tangents, bitangents };
 	int i;
+	soulness_studio_material_t *material = ( base_texture > 0 && base_texture < MAX_TEXTURES ) ? &gl_soulness_studio_materials[base_texture] : NULL;
 
 	if( !gl_soulness_initialized || !r_soulness_studio.value )
 		return false;
@@ -258,6 +304,19 @@ qboolean GL_SoulnessStudioBegin( const float *positions, const float *texcoords,
 	pglUniformMatrix4fvARB( gl_soulness_modelview_location, 1, GL_FALSE, modelview );
 	pglUniformMatrix4fvARB( gl_soulness_projection_location, 1, GL_FALSE, projection );
 	pglUniform1iARB( gl_soulness_base_location, 0 );
+	pglUniform1iARB( gl_soulness_normal_location, 1 );
+	pglUniform1iARB( gl_soulness_envmap_location, 2 );
+	pglUniform1iARB( gl_soulness_fabric_location, 3 );
+	pglUniform1fARB( gl_soulness_has_normal_location, material && material->normal ? 1.0f : 0.0f );
+	pglUniform1fARB( gl_soulness_has_envmap_location, material && material->envmap ? 1.0f : 0.0f );
+	pglUniform1fARB( gl_soulness_has_fabric_location, material && material->fabric ? 1.0f : 0.0f );
+	pglUniform1fARB( gl_soulness_use_normal_location, r_soulness_normal.value ? 1.0f : 0.0f );
+	pglUniform1fARB( gl_soulness_use_envmap_location, r_soulness_envmap.value ? 1.0f : 0.0f );
+	pglUniform1fARB( gl_soulness_use_fabric_location, r_soulness_fabric.value ? 1.0f : 0.0f );
+	GL_Bind( 1, material && material->normal ? material->normal : tr.defaultTexture );
+	GL_Bind( 2, material && material->envmap ? material->envmap : tr.defaultTexture );
+	GL_Bind( 3, material && material->fabric ? material->fabric : tr.defaultTexture );
+	GL_Bind( 0, base_texture );
 
 	for( i = 0; i < 6; i++ )
 	{
@@ -281,6 +340,7 @@ void GL_SoulnessStudioEnd( void )
 		if( gl_soulness_attrib[i] >= 0 )
 			pglDisableVertexAttribArrayARB( gl_soulness_attrib[i] );
 	}
+	GL_SelectTexture( 0 );
 	pglUseProgramObjectARB( 0 );
 }
 
@@ -295,13 +355,16 @@ void GL_SoulnessShutdown( void )
 
 	memset( gl_soulness_attrib, -1, sizeof( gl_soulness_attrib ));
 	gl_soulness_modelview_location = gl_soulness_projection_location = gl_soulness_base_location = -1;
+	gl_soulness_normal_location = gl_soulness_envmap_location = gl_soulness_fabric_location = -1;
+	gl_soulness_has_normal_location = gl_soulness_has_envmap_location = gl_soulness_has_fabric_location = -1;
+	gl_soulness_use_normal_location = gl_soulness_use_envmap_location = gl_soulness_use_fabric_location = -1;
 	gl_soulness_initialized = false;
 }
 #else
 void GL_SoulnessInit( void ) { }
 void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, const char *texturename ) { }
 void GL_SoulnessFreeStudioMaterial( int base_texture ) { }
-qboolean GL_SoulnessStudioBegin( const float *p, const float *t, const byte *c, const float *n, const float *a, const float *b, const float *m, const float *o ) { return false; }
+qboolean GL_SoulnessStudioBegin( int base_texture, const float *p, const float *t, const byte *c, const float *n, const float *a, const float *b, const float *m, const float *o ) { return false; }
 void GL_SoulnessStudioEnd( void ) { }
 void GL_SoulnessShutdown( void ) { }
 #endif
