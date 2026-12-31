@@ -344,6 +344,7 @@ void GL_SoulnessStudioEnd( void )
 		if( gl_soulness_attrib[i] >= 0 )
 			pglDisableVertexAttribArrayARB( gl_soulness_attrib[i] );
 	}
+	GL_SelectTexture( 3 );
 	GL_CleanUpTextureUnits( 1 );
 	GL_SelectTexture( 0 );
 	pglUseProgramObjectARB( 0 );
