@@ -1,5 +1,6 @@
 
 #include "gl_local.h"
+#include "gl_soulness.h"
 #if XASH_GL4ES
 #include "gl4es/include/gl4esinit.h"
 #include "gl4es/include/gl4eshint.h"
@@ -1371,6 +1372,7 @@ qboolean R_Init( void )
 	GL_SetDefaults();
 	R_CheckVBO();
 	R_InitImages();
+	GL_SoulnessInit();
 	R_StudioInit();
 	R_AliasInit();
 	R_ClearDecals();
@@ -1391,6 +1393,7 @@ void R_Shutdown( void )
 
 	GL_RemoveCommands();
 	GL_FreeRenderTargets();
+	GL_SoulnessShutdown();
 	R_ShutdownImages();
 #if !XASH_GLES && !XASH_GL_STATIC
 	GL2_ShimShutdown();
