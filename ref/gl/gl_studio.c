@@ -333,7 +333,7 @@ static qboolean R_StudioPBRInit( void )
 		"envColor+=texture2D(uEnvMap,vec2(envUV.x,clamp(envUV.y+envBlur,0.0,1.0))).rgb;"
 		"envColor+=texture2D(uEnvMap,vec2(envUV.x,clamp(envUV.y-envBlur,0.0,1.0))).rgb;envColor*=0.2;"
 		"float envFresnel=pow(1.0-max(dot(N,V),0.0),5.0);"
-		"envReflection=envColor*F0*(0.15+envFresnel*0.85)*uEnvMapStrength*(1.0-r*0.65)*mix(1.0,uFabricReflection,clamp(fabricMask,0.0,1.0));}"
+		"envReflection=envColor*F0*(0.15+envFresnel*0.85)*uEnvMapStrength*(1.0-r*0.65)*(uEnvMapStrength+uFabricReflection*clamp(fabricMask,0.0,1.0))/max(uEnvMapStrength,0.0001);}"
 		"vec3 L=normalize(vLightDir);vec3 H=normalize(L+V);float ndotl=max(dot(N,L),0.0);"
 		"float fiberPower=mix(12.0,96.0,profileSheen);"
 		"float fiberHighlight=pow(max(abs(dot(H,T)),0.0),fiberPower)*ndotl*profileSheen*fabricFiberSheen*fabricMask*uFabricSheen*(1.0+wetness*1.8);"
@@ -447,7 +447,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!r_soulness_fabric.value
+	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!r_soulness_fabric.value&&!r_soulness_fabric_reflection.value
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)||basetex<=0||!R_StudioPBRInit())
@@ -461,14 +461,14 @@ static qboolean R_StudioPBRBegin( int basetex )
 	spec=R_StudioGetPBRTexture(basetex,STUDIO_PBR_SPECULAR);
 	gloss=r_soulness_glossiness.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS):0;
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
-	fabric=r_soulness_fabric.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_FABRIC):0;
+	fabric=(r_soulness_fabric.value>0.0f||r_soulness_fabric_reflection.value>0.0f)?R_StudioGetPBRTexture(basetex,STUDIO_PBR_FABRIC):0;
 	if(r_soulness_studio_ssr.value>0.0f && units>11 && GL_SoulnessCaptureStudioScene(&studioSceneColor,&studioSceneDepth,studioViewport))
 		studioSSR=true;
 
 	/* Unit 8 is preferred; fall back to unit 7 on hardware with 8 units.
 	 * In that fallback, glossiness is temporarily omitted to avoid a sampler conflict. */
 	envmap=0;
-	if(r_soulness_reflection.value>0.0f&&units>7)
+	if((r_soulness_reflection.value>0.0f||r_soulness_fabric_reflection.value>0.0f)&&units>7)
 	{
 		envmap=R_StudioGetPBRTexture(basetex,STUDIO_PBR_ENVMAP);
 		if(envmap)
@@ -477,7 +477,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	if(envmapUnit==7)
 		gloss=0;
 
-	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!fabric
+	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_fabric_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!fabric
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)
