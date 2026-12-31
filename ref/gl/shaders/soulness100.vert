@@ -16,10 +16,12 @@ varying vec4 vColor;
 varying vec3 vNormal;
 varying vec3 vTangent;
 varying vec3 vBitangent;
+varying vec3 vViewDir;
 
 void main( void )
 {
 	vec4 eyePosition = uModelView * vec4( aPosition, 1.0 );
+	vViewDir = -eyePosition.xyz;
 	gl_Position = uProjection * eyePosition;
 	vTexCoord = aTexCoord;
 	vColor = aColor;
