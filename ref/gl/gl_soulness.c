@@ -208,7 +208,7 @@ void GL_SoulnessInit( void )
 
 	if( GL_MaxTextureUnits() < 4 )
 	{
-		gEngfuncs.Con_Printf( "Soulness: four texture units are required; Studio effects disabled\\n" );
+		gEngfuncs.Con_Printf( "Soulness: four texture units are required; Studio effects disabled\n" );
 		return;
 	}
 
@@ -344,6 +344,7 @@ void GL_SoulnessStudioEnd( void )
 		if( gl_soulness_attrib[i] >= 0 )
 			pglDisableVertexAttribArrayARB( gl_soulness_attrib[i] );
 	}
+	GL_CleanUpTextureUnits( 1 );
 	GL_SelectTexture( 0 );
 	pglUseProgramObjectARB( 0 );
 }
