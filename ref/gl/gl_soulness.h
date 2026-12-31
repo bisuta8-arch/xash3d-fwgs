@@ -5,7 +5,7 @@ void GL_SoulnessInit( void );
 void GL_SoulnessShutdown( void );
 void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, const char *texturename );
 void GL_SoulnessFreeStudioMaterial( int base_texture );
-qboolean GL_SoulnessStudioBegin( const float *positions, const float *texcoords, const byte *colors, const float *normals, const float *tangents, const float *bitangents, const float *modelview, const float *projection );
+qboolean GL_SoulnessStudioBegin( int base_texture, const float *positions, const float *texcoords, const byte *colors, const float *normals, const float *tangents, const float *bitangents, const float *modelview, const float *projection );
 void GL_SoulnessStudioEnd( void );
 
 #endif /* GL_SOULNESS_H */
