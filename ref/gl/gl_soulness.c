@@ -89,17 +89,17 @@ void GL_SoulnessInit( void )
 	if( gl_soulness_initialized )
 		return;
 
-\tif( !GL_Support( GL_SHADER_GLSL100_EXT ))
-\t{
-\t\tgEngfuncs.Con_Printf( "Soulness: GLSL ES 1.00 is unavailable; renderer features disabled\\n" );
-\t\treturn;
-\t}
+	if( !GL_Support( GL_SHADER_GLSL100_EXT ))
+	{
+		gEngfuncs.Con_Printf( "Soulness: GLSL ES 1.00 is unavailable; renderer features disabled\n" );
+		return;
+	}
 #if !XASH_GL_STATIC
-\tif( !GL_Support( GL_SHADER_OBJECTS_EXT ))
-\t{
-\t\tgEngfuncs.Con_Printf( "Soulness: shader object functions are unavailable; renderer features disabled\\n" );
-\t\treturn;
-\t}
+	if( !GL_Support( GL_SHADER_OBJECTS_EXT ))
+	{
+		gEngfuncs.Con_Printf( "Soulness: shader object functions are unavailable; renderer features disabled\n" );
+		return;
+	}
 #endif
 
 	vertex_shader = GL_SoulnessCompileShader( GL_VERTEX_SHADER_ARB, gl_soulness_vertex_source, "vertex shader" );
