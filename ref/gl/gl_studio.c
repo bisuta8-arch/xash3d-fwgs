@@ -244,7 +244,6 @@ static qboolean R_StudioPBRInit( void )
 		"varying vec4 vLighting;\n"
 		"varying vec3 vLightDir;uniform vec3 uLightDir;\n"
 		"void main(){vec4 p=gl_ModelViewMatrix*gl_Vertex;gl_Position=gl_ProjectionMatrix*p;"
-		"vec4 p=gl_ModelViewMatrix*vertex;gl_Position=gl_ProjectionMatrix*p;"
 		"vTexCoord=gl_MultiTexCoord0.xy;vViewPosition=p.xyz;"
 		"vViewNormal=normalize(gl_NormalMatrix*gl_Normal);vLightDir=normalize(gl_NormalMatrix*uLightDir);vLighting=gl_Color;}\n";
 	static const GLcharARB fragmentSource[]=
@@ -478,6 +477,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasEnvMap,envmap?1.0f:0.0f);
 	studioPBRUniform1i(studioPBREnvMapSampler,envmapUnit>=0?envmapUnit:8);
 	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,r_soulness_reflection.value,1.0f)*bound(0.0f,r_soulness_reflection_intensity.value,3.0f));
+	studioPBRUniform1f(studioPBRFabricReflection,
 		bound(0.0f,r_soulness_fabric_reflection.value,1.0f) *
 		bound(0.0f,r_soulness_fabric_reflection_intensity.value,3.0f));
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
