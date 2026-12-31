@@ -139,7 +139,8 @@ static mstudiobodyparts_t *m_pBodyPart;
 static player_info_t *m_pPlayerInfo;
 static studiohdr_t *m_pStudioHeader;
 static float m_flGaitMovement;
-static int g_nTopColor, g_nBottomColor;	// remap colors
+static int g_nTopColor, g_nBottomColor;
+static int g_soulness_base_texture;	// remap colors
 static int g_nFaceFlags, g_nForceFaceFlags;
 
 /*
@@ -1483,6 +1484,7 @@ R_StudioSetupSkin
 */
 static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
 {
+	g_soulness_base_texture = tr.defaultTexture;
 	mstudiotexture_t	*ptexture = NULL;
 
 	if( FBitSet( g_nForceFaceFlags, STUDIO_NF_CHROME ))
@@ -1508,10 +1510,13 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
 	if( !ptexture ) ptexture = (mstudiotexture_t *)((byte *)ptexturehdr + ptexturehdr->textureindex); // fallback
 
 	if( r_lightmap->value && !r_fullbright->value )
-		GL_Bind( XASH_TEXTURE0, tr.whiteTexture );
+		g_soulness_base_texture = tr.whiteTexture;
 	else if( index < 0 || index >= numtextures )
-		GL_Bind( XASH_TEXTURE0, tr.defaultTexture );
-	else GL_Bind( XASH_TEXTURE0, ptexture[index].index );
+		g_soulness_base_texture = tr.defaultTexture;
+	else
+		g_soulness_base_texture = ptexture[index].index;
+
+	GL_Bind( XASH_TEXTURE0, g_soulness_base_texture );
 }
 
 /*
@@ -1993,7 +1998,7 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		Matrix4x4_ToArrayFloatGL( RI.modelviewMatrix, modelview );
 		Matrix4x4_ToArrayFloatGL( RI.projectionMatrix, projection );
 		soulness_active = GL_SoulnessStudioBegin(
-			ptexture[pskinref[pmesh->skinref]].index,
+			g_soulness_base_texture,
 			(const float *)g_studio.arrayverts, (const float *)g_studio.arraycoord,
 			(const byte *)g_studio.arraycolor, (const float *)g_studio.arraynorms,
 			(const float *)g_studio.arraytangents, (const float *)g_studio.arraybitangents,
