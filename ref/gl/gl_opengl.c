@@ -61,7 +61,7 @@ CVAR_DEFINE_AUTO( r_soulness_reflection_intensity, "1", FCVAR_GLCONFIG, "set add
 CVAR_DEFINE_AUTO( r_soulness_reflection_ambient, "0", FCVAR_GLCONFIG, "set ambient contribution to studio model environment reflections (0-4)" );
 CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "internal studio material environment-map reflection strength" );
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
-CVAR_DEFINE_AUTO( r_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sunlight on studio models (0-1)" );
+CVAR_DEFINE_AUTO( r_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sunlight on studio models (0-3)" );
 CVAR_DEFINE_AUTO( r_sun_allowed, "0", FCVAR_GLCONFIG, "enable directional sunlight on BSP world surfaces (0-1)" );
 #if XASH_WIN32 && !XASH_GLES
 CVAR_DEFINE_AUTO( r_sun_ambient, "0", FCVAR_GLCONFIG, "enable subtle sun ambient fill for BSP and studio models (0-1)" );
