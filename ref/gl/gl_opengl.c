@@ -58,6 +58,7 @@ CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR mat
 CVAR_DEFINE_AUTO( r_soulness_glossiness, "0", FCVAR_GLCONFIG, "enable glossiness texture maps for studio model materials" );
 CVAR_DEFINE_AUTO( r_soulness_reflection, "3", FCVAR_GLCONFIG, "set environment reflection strength for studio models and fabric (0-3)" );
 CVAR_DEFINE_AUTO( r_soulness_reflection_intensity, "1", FCVAR_GLCONFIG, "set additional studio model environment reflection intensity (0-3)" );
+CVAR_DEFINE_AUTO( r_soulness_reflection_ambient, "0", FCVAR_GLCONFIG, "set ambient contribution to studio model environment reflections (0-4)" );
 CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "internal studio material environment-map reflection strength" );
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
 CVAR_DEFINE_AUTO( r_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sunlight on studio models (0-1)" );
@@ -1361,6 +1362,7 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_glossiness );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_reflection );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_reflection_intensity );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_reflection_ambient );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_envmap );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_sun );
 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sun );
