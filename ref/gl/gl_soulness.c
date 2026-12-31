@@ -9,7 +9,7 @@ CVAR_DEFINE_AUTO( r_soulness_studio, "0", FCVAR_GLCONFIG, "enable Soulness GLSL 
 
 static qboolean gl_soulness_initialized;
 static GLhandleARB gl_soulness_program;
-static GLint gl_soulness_modelview_location = -1, gl_soulness_projection_location = -1, gl_soulness_base_location = -1;
+static GLint gl_soulness_modelview_location = -1, gl_soulness_projection_location = -1, gl_soulness_base_location = -1, gl_soulness_normal_mapping_location = -1;
 static GLint gl_soulness_attrib[6] = { -1, -1, -1, -1, -1, -1 };
 
 /*
@@ -173,6 +173,7 @@ void GL_SoulnessInit( void )
 	gl_soulness_modelview_location = pglGetUniformLocationARB( gl_soulness_program, "uModelView" );
 	gl_soulness_projection_location = pglGetUniformLocationARB( gl_soulness_program, "uProjection" );
 	gl_soulness_base_location = pglGetUniformLocationARB( gl_soulness_program, "uBaseTexture" );
+	gl_soulness_normal_mapping_location = pglGetUniformLocationARB( gl_soulness_program, "uNormalMapping" );
 
 	gl_soulness_initialized = true;
 	gEngfuncs.Con_Printf( "Soulness: Android GL4ES foundation initialized (GLSL ES 1.00 program linked)\n" );
@@ -194,6 +195,7 @@ qboolean GL_SoulnessStudioBegin( const float *positions, const float *texcoords,
 	pglUniformMatrix4fvARB( gl_soulness_modelview_location, 1, GL_FALSE, modelview );
 	pglUniformMatrix4fvARB( gl_soulness_projection_location, 1, GL_FALSE, projection );
 	pglUniform1iARB( gl_soulness_base_location, 0 );
+	pglUniform1fARB( gl_soulness_normal_mapping_location, 0.0f );
 
 	for( i = 0; i < 6; i++ )
 	{
@@ -231,6 +233,7 @@ void GL_SoulnessShutdown( void )
 
 	memset( gl_soulness_attrib, -1, sizeof( gl_soulness_attrib ));
 	gl_soulness_modelview_location = gl_soulness_projection_location = gl_soulness_base_location = -1;
+	gl_soulness_normal_mapping_location = -1;
 	gl_soulness_initialized = false;
 }
 #else
