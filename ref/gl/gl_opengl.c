@@ -56,15 +56,15 @@ CVAR_DEFINE_AUTO( r_soulness_godrays_weight, "0.4", FCVAR_GLCONFIG, "Soulness Go
 #endif
 CVAR_DEFINE_AUTO( r_soulness_pbr, "0", FCVAR_GLCONFIG, "enable GLSL 1.20 PBR material response for compatible studio models" );
 CVAR_DEFINE_AUTO( r_soulness_glossiness, "0", FCVAR_GLCONFIG, "enable glossiness texture maps for studio model materials" );
-CVAR_DEFINE_AUTO( r_soulness_reflection, "3", FCVAR_GLCONFIG, "set environment reflection strength for studio models and fabric (0-5)" );
-CVAR_DEFINE_AUTO( r_soulness_reflection_intensity, "1", FCVAR_GLCONFIG, "set additional studio model environment reflection intensity (0-3)" );
+CVAR_DEFINE_AUTO( r_soulness_reflection, "3", FCVAR_GLCONFIG, "set environment reflection strength for studio models and fabric (0-4)" );
+CVAR_DEFINE_AUTO( r_soulness_reflection_intensity, "1", FCVAR_GLCONFIG, "set additional studio model environment reflection intensity (0-4)" );
 CVAR_DEFINE_AUTO( r_soulness_reflection_ambient, "0", FCVAR_GLCONFIG, "set ambient contribution to studio model environment reflections (0-4)" );
 CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "internal studio material environment-map reflection strength" );
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
 CVAR_DEFINE_AUTO( r_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sunlight on studio models (0-3)" );
-CVAR_DEFINE_AUTO( r_sun_allowed, "0", FCVAR_GLCONFIG, "enable directional sunlight on BSP world surfaces (0-1)" );
+CVAR_DEFINE_AUTO( r_sun_allowed, "0", FCVAR_GLCONFIG, "enable directional sunlight on BSP world surfaces (0-3)" );
 #if XASH_WIN32 && !XASH_GLES
-CVAR_DEFINE_AUTO( r_sun_ambient, "0", FCVAR_GLCONFIG, "enable subtle sun ambient fill for BSP and studio models (0-1)" );
+CVAR_DEFINE_AUTO( r_sun_ambient, "0", FCVAR_GLCONFIG, "enable subtle sun ambient fill for BSP and studio models (0-3)" );
 #endif
 #if XASH_WIN32 && !XASH_GLES
 CVAR_DEFINE_AUTO( r_sun_daytime, "0", FCVAR_GLCONFIG, "enable Soulness dynamic day/night sun cycle" );
