@@ -1993,6 +1993,7 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 		Matrix4x4_ToArrayFloatGL( RI.modelviewMatrix, modelview );
 		Matrix4x4_ToArrayFloatGL( RI.projectionMatrix, projection );
 		soulness_active = GL_SoulnessStudioBegin(
+			ptexture[pskinref[pmesh->skinref]].index,
 			(const float *)g_studio.arrayverts, (const float *)g_studio.arraycoord,
 			(const byte *)g_studio.arraycolor, (const float *)g_studio.arraynorms,
 			(const float *)g_studio.arraytangents, (const float *)g_studio.arraybitangents,
