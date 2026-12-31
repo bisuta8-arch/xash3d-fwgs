@@ -206,6 +206,8 @@ static GLint studioPBRSunColor=-1, studioPBRSunIntensity=-1, studioPBRSunReflect
 static GLint studioPBRGodRaysLight=-1;
 static GLint studioPBRSceneColorSampler=-1, studioPBRSceneDepthSampler=-1;
 static GLint studioPBRSSRStrength=-1, studioPBRProjection=-1;
+static GLint studioPBRVolumetricReflection=-1, studioPBRVolumetricIntensity=-1;
+static GLint studioPBRVolumetricDistance=-1, studioPBRVolumetricQuality=-1, studioPBRVolumetricThickness=-1;
 static GLint studioPBRFabricSampler=-1, studioPBRHasFabricMap=-1;
 static GLint studioPBRFabricType=-1, studioPBRFabricIntensity=-1, studioPBRFabricDetail=-1;
 static GLint studioPBRFabricSheen=-1, studioPBRFabricSSS=-1;
@@ -281,6 +283,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;uniform sampler2D uFabric;"
 		"uniform float uHasFabricMap;uniform float uFabricType;uniform float uFabricIntensity;uniform float uFabricDetail;uniform float uFabricSheen;uniform float uFabricSSS;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;"
 		"uniform sampler2D uSceneColor;uniform sampler2D uSceneDepth;uniform float uSSRStrength;uniform mat4 uProjection;"
+		"uniform float uVolumetricReflection;uniform float uVolumetricIntensity;uniform float uVolumetricDistance;uniform float uVolumetricQuality;uniform float uVolumetricThickness;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
 		"uniform float uHasSpecular;uniform float uHasGlossiness;uniform float uHasEmissive;uniform float uHasEnvMap;uniform float uEnvMapStrength;uniform float uEnvMapAmbient;uniform float uEnvMapExtended;"
 		"uniform vec3 uLightDir;uniform vec3 uSkyColor;uniform vec3 uGroundColor;uniform float uGI;uniform vec3 uSunColor;uniform float uSunStrength;uniform float uSunLight;uniform float uSunIntensity;uniform float uSunReflections;uniform float uGodRaysLight;"
@@ -351,7 +354,26 @@ static qboolean R_StudioPBRInit( void )
 		"if(sceneDepth>0.0001&&depthDiff>0.0&&depthDiff<0.02){vec2 edgeFade=smoothstep(vec2(0.0),vec2(0.1),suv)*(1.0-smoothstep(vec2(0.9),vec2(1.0),suv));"
 		"ssrColor=texture2D(uSceneColor,suv).rgb*edgeFade.x*edgeFade.y;break;}}}"
 		"float ssrFresnel=pow(1.0-max(dot(N,V),0.0),5.0);ssrColor*=F0*(0.15+ssrFresnel*0.85)*(1.0-r*0.75)*uSSRStrength;"
-		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+fabricHighlight+fabricSubsurface+sun+godRaySun+envReflection+ssrColor+emissive,a.a*vLighting.a);}";
+		"vec3 volumetricReflection=vec3(0.0);if(uVolumetricReflection>0.5&&uVolumetricIntensity>0.001){"
+		"vec3 volumeRay=reflect(normalize(vViewPosition),N);float maxDistance=clamp(uVolumetricDistance,1.0,256.0);"
+		"float raySteps=clamp(uVolumetricQuality,1.0,4.0)*8.0;float hitConfidence=0.0;vec2 hitUV=vec2(0.0);float hitTravel=0.0;"
+		"for(int i=1;i<=32;i++){if(float(i)>raySteps)break;float travel=maxDistance*(float(i)/raySteps);"
+		"vec3 q=vViewPosition+volumeRay*travel;vec4 cp=uProjection*vec4(q,1.0);if(cp.w<=0.0)break;"
+		"vec3 ndc=cp.xyz/cp.w;vec2 suv=ndc.xy*0.5+0.5;if(suv.x<0.002||suv.y<0.002||suv.x>0.998||suv.y>0.998)break;"
+		"float sceneDepth=texture2D(uSceneDepth,suv).r;float rayDepth=ndc.z*0.5+0.5;float depthDiff=rayDepth-sceneDepth;"
+		"float thickness=clamp(uVolumetricThickness,0.001,0.08)*(1.0+travel/maxDistance);"
+		"if(sceneDepth>0.0001&&depthDiff>0.0&&depthDiff<thickness){hitConfidence=1.0-smoothstep(thickness*0.25,thickness,depthDiff);hitUV=suv;hitTravel=travel;break;}}"
+		"if(hitConfidence>0.0){vec3 volumeColor=texture2D(uSceneColor,hitUV).rgb*0.4;"
+		"volumeColor+=texture2D(uSceneColor,hitUV+vec2(0.0015,0.0)).rgb*0.15;"
+		"volumeColor+=texture2D(uSceneColor,hitUV-vec2(0.0015,0.0)).rgb*0.15;"
+		"volumeColor+=texture2D(uSceneColor,hitUV+vec2(0.0,0.0015)).rgb*0.15;"
+		"volumeColor+=texture2D(uSceneColor,hitUV-vec2(0.0,0.0015)).rgb*0.15;"
+		"float volumeDistanceFade=1.0-smoothstep(maxDistance*0.65,maxDistance,hitTravel);"
+		"vec2 volumeEdgeFade=smoothstep(vec2(0.0),vec2(0.08),hitUV)*(1.0-smoothstep(vec2(0.92),vec2(1.0),hitUV));"
+		"float volumeFresnel=pow(1.0-max(dot(N,V),0.0),5.0);"
+		"volumetricReflection=volumeColor*F0*(0.15+volumeFresnel*0.85)*(1.0-r*0.75)*uVolumetricIntensity*hitConfidence*volumeDistanceFade*volumeEdgeFade.x*volumeEdgeFade.y;}}"
+
+		"gl_FragColor=vec4(diffuse*mix(1.0,ao,0.75)+hemiDiffuse+sheen+fabricHighlight+fabricSubsurface+sun+godRaySun+envReflection+ssrColor+volumetricReflection+emissive,a.a*vLighting.a);}";
 	GLuint vs,fs; GLint linked=GL_FALSE;
 	if(studioPBRTriedInit) return studioPBRProgram!=0;
 	studioPBRTriedInit=true;
@@ -393,6 +415,11 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRSceneColorSampler=studioPBRGetUniformLocation(studioPBRProgram,"uSceneColor");
 	studioPBRSceneDepthSampler=studioPBRGetUniformLocation(studioPBRProgram,"uSceneDepth");
 	studioPBRSSRStrength=studioPBRGetUniformLocation(studioPBRProgram,"uSSRStrength");
+	studioPBRVolumetricReflection=studioPBRGetUniformLocation(studioPBRProgram,"uVolumetricReflection");
+	studioPBRVolumetricIntensity=studioPBRGetUniformLocation(studioPBRProgram,"uVolumetricIntensity");
+	studioPBRVolumetricDistance=studioPBRGetUniformLocation(studioPBRProgram,"uVolumetricDistance");
+	studioPBRVolumetricQuality=studioPBRGetUniformLocation(studioPBRProgram,"uVolumetricQuality");
+	studioPBRVolumetricThickness=studioPBRGetUniformLocation(studioPBRProgram,"uVolumetricThickness");
 		studioPBRProjection=studioPBRGetUniformLocation(studioPBRProgram,"uProjection");
 	studioPBRFabricSampler=studioPBRGetUniformLocation(studioPBRProgram,"uFabric");
 	studioPBRHasFabricMap=studioPBRGetUniformLocation(studioPBRProgram,"uHasFabricMap");
@@ -445,7 +472,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	godRaysLight = r_soulness_godrays.value > 0.001f;
 #endif
 
-	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!r_soulness_fabric.value
+	if(gl_renderer.value <= 0.0f || (!r_soulness_pbr.value&&!r_soulness_glossiness.value&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!r_soulness_studio_volumetric_reflections.value&&!r_soulness_fabric.value
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)||basetex<=0||!R_StudioPBRInit())
@@ -460,7 +487,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	gloss=r_soulness_glossiness.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS):0;
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
 	fabric=r_soulness_fabric.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_FABRIC):0;
-	if(r_soulness_studio_ssr.value>3.0f && units>11 && GL_SoulnessCaptureStudioScene(&studioSceneColor,&studioSceneDepth,studioViewport))
+	if((r_soulness_studio_ssr.value>3.0f || r_soulness_studio_volumetric_reflections.value>0.001f) && units>11 && GL_SoulnessCaptureStudioScene(&studioSceneColor,&studioSceneDepth,studioViewport))
 		studioSSR=true;
 
 	/* Unit 8 is preferred; fall back to unit 7 on hardware with 8 units.
@@ -475,7 +502,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	if(envmapUnit==7)
 		gloss=0;
 
-	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!fabric
+	if(!n&&!r&&!m&&!ao&&!orm&&!spec&&!gloss&&!emissive&&!envmap&&!r_soulness_studio_sun.value&&!r_studio_sun.value&&!r_soulness_reflection.value&&!r_soulness_gi.value&&!godRaysLight&&!r_soulness_studio_ssr.value&&!r_soulness_studio_volumetric_reflections.value&&!fabric
 #if XASH_WIN32 && !XASH_GLES
 #endif
 		)
@@ -569,6 +596,11 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRSSRStrength,studioSSR?bound(0.0f,r_soulness_studio_ssr_intensity.value,3.0f):0.0f);
+	studioPBRUniform1f(studioPBRVolumetricReflection,studioSSR&&r_soulness_studio_volumetric_reflections.value>0.001f?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRVolumetricIntensity,bound(0.0f,r_soulness_studio_volumetric_reflections_intensity.value,3.0f));
+	studioPBRUniform1f(studioPBRVolumetricDistance,bound(1.0f,r_soulness_studio_volumetric_reflections_distance.value,256.0f));
+	studioPBRUniform1f(studioPBRVolumetricQuality,bound(1.0f,r_soulness_studio_volumetric_reflections_quality.value,4.0f));
+	studioPBRUniform1f(studioPBRVolumetricThickness,bound(0.001f,r_soulness_studio_volumetric_reflections_thickness.value,0.08f));
 	if(studioSSR)
 	{
 		studioPBRUniformMatrix4fv(studioPBRProjection,1,GL_FALSE,studioProjection);
@@ -618,6 +650,8 @@ void R_StudioPBRShutdown( void )
 	studioPBRGodRaysLight=-1;
 	studioPBRGI=studioPBRSkyColor=studioPBRGroundColor=-1;
 	studioPBRSceneColorSampler=studioPBRSceneDepthSampler=studioPBRSSRStrength=studioPBRProjection=-1;
+	studioPBRVolumetricReflection=studioPBRVolumetricIntensity=studioPBRVolumetricDistance=-1;
+	studioPBRVolumetricQuality=studioPBRVolumetricThickness=-1;
 	studioPBRFabricSampler=studioPBRHasFabricMap=studioPBRFabricType=studioPBRFabricIntensity=-1;
 	studioPBRFabricDetail=studioPBRFabricSheen=studioPBRFabricSSS=-1;
 	studioPBRFabricTime=studioPBRFabricWind=studioPBRFabricMotion=studioPBRFabricWater=-1;
