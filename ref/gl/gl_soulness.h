@@ -1,6 +1,13 @@
 #ifndef GL_SOULNESS_H
 #define GL_SOULNESS_H
 
+#if XASH_GLES && XASH_GL4ES
+extern convar_t r_soulness_envmap;
+extern convar_t r_soulness_fabric;
+extern convar_t r_soulness_normal;
+extern convar_t r_soulness_studio;
+#endif
+
 void GL_SoulnessInit( void );
 void GL_SoulnessShutdown( void );
 void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, const char *texturename );
