@@ -582,14 +582,14 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRSunIntensity,sunIntensity);
 	studioPBRUniform1f(studioPBRSunStrength,bound(0.0f,(r_studio_sun.value>r_soulness_studio_sun.value?r_studio_sun.value:r_soulness_studio_sun.value),1.0f));
 #if XASH_WIN32 && !XASH_GLES
-	studioPBRUniform1f(studioPBRSunReflections,(r_studio_sun.value>2.0f||r_soulness_studio_sun.value>0.0f)?1.0f:0.0f);
+	studioPBRUniform1f(studioPBRSunReflections,(r_studio_sun.value>4.0f||r_soulness_studio_sun.value>0.0f)?1.0f:0.0f);
 #else
 	studioPBRUniform1f(studioPBRSunReflections,0.0f);
 #endif
 	studioPBRUniform1f(studioPBRSunLight,bound(0.0f,g_studio.shadelight/255.0f,1.0f));
 #if XASH_WIN32 && !XASH_GLES
 	studioPBRUniform1f(studioPBRGodRaysLight,godRaysLight?bound(0.0f,r_soulness_godrays_intensity.value*r_soulness_godrays_weight.value,1.5f):0.0f);
-	studioPBRUniform1f(studioPBRGI,bound(0.0f,r_soulness_gi.value,1.5f));
+	studioPBRUniform1f(studioPBRGI,bound(1.0f,r_soulness_gi.value,1.5f));
 	studioPBRUniform3f(studioPBRSkyColor,0.45f,0.55f,0.70f);
 	studioPBRUniform3f(studioPBRGroundColor,0.25f,0.20f,0.16f);
 #else
