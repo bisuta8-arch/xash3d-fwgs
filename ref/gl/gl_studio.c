@@ -3596,6 +3596,10 @@ static void R_StudioLoadTexture( model_t *mod, studiohdr_t *phdr, mstudiotexture
 		// duplicate texnum for easy acess
 		tx->gl_texturenum = ptexture->index;
 	}
+
+	/* Load optional Soulness maps without changing the MDL texture layout. */
+	if( ptexture->index != tr.defaultTexture )
+		GL_SoulnessLoadStudioMaterial( ptexture->index, mdlname, name );
 }
 
 /*
@@ -3637,6 +3641,7 @@ void Mod_StudioUnloadTextures( void *data )
 	{
 		if( ptexture[i].index == tr.defaultTexture )
 			continue;
+		GL_SoulnessFreeStudioMaterial( ptexture[i].index );
 		GL_FreeTexture( ptexture[i].index );
 	}
 }
