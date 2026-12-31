@@ -1981,21 +1981,9 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 
 	R_StudioBuildTangentBasis( startverts, startelems );
 
-	pglEnableClientState( GL_VERTEX_ARRAY );
-	pglVertexPointer( 3, GL_FLOAT, 12, g_studio.arrayverts );
-
-	pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-	pglTexCoordPointer( 2, GL_FLOAT, 0, g_studio.arraycoord );
-
-	if( !( g_nForceFaceFlags & STUDIO_NF_CHROME ) )
-	{
-		pglEnableClientState( GL_COLOR_ARRAY );
-		pglColorPointer( 4, GL_UNSIGNED_BYTE, 0, g_studio.arraycolor );
-	}
-
 	qboolean soulness_active = false;
 
-	/* Preserve the fixed-function path for special, fogged and alpha-tested meshes. */
+	/* Keep special, fogged and alpha-tested meshes on the original renderer. */
 	if( RI.currententity->curstate.rendermode == kRenderNormal &&
 		!glState.isFogEnabled && !pglIsEnabled( GL_ALPHA_TEST ) &&
 		!( g_nFaceFlags & ( STUDIO_NF_CHROME | STUDIO_NF_UV_COORDS )) &&
@@ -2015,15 +2003,26 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 	{
 		GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
 		GL_SoulnessStudioEnd();
+		return;
 	}
-	else
+
+	pglEnableClientState( GL_VERTEX_ARRAY );
+	pglVertexPointer( 3, GL_FLOAT, 12, g_studio.arrayverts );
+
+	pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
+	pglTexCoordPointer( 2, GL_FLOAT, 0, g_studio.arraycoord );
+
+	if( !( g_nForceFaceFlags & STUDIO_NF_CHROME ) )
 	{
-		GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
-		pglDisableClientState( GL_VERTEX_ARRAY );
-		pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
-		if( !( g_nForceFaceFlags & STUDIO_NF_CHROME ) )
-			pglDisableClientState( GL_COLOR_ARRAY );
+		pglEnableClientState( GL_COLOR_ARRAY );
+		pglColorPointer( 4, GL_UNSIGNED_BYTE, 0, g_studio.arraycolor );
 	}
+
+	GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
+	pglDisableClientState( GL_VERTEX_ARRAY );
+	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
+	if( !( g_nForceFaceFlags & STUDIO_NF_CHROME ) )
+		pglDisableClientState( GL_COLOR_ARRAY );
 }
 
 /*
