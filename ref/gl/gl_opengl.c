@@ -45,6 +45,11 @@ CVAR_DEFINE_AUTO( r_soulness_ssr, "0", FCVAR_GLCONFIG, "Soulness screen-space re
 CVAR_DEFINE_AUTO( r_soulness_ssr_intensity, "1", FCVAR_GLCONFIG, "Soulness screen-space reflection intensity (0-3)" );
 CVAR_DEFINE_AUTO( r_soulness_studio_ssr, "0", FCVAR_GLCONFIG, "enable screen-space reflections on opaque studio models" );
 CVAR_DEFINE_AUTO( r_soulness_studio_ssr_intensity, "1", FCVAR_GLCONFIG, "studio model screen-space reflection intensity (0-3)" );
+CVAR_DEFINE_AUTO( r_soulness_studio_volumetric_reflections, "0", FCVAR_GLCONFIG, "enable depth-traced volumetric reflections on opaque studio models" );
+CVAR_DEFINE_AUTO( r_soulness_studio_volumetric_reflections_intensity, "1", FCVAR_GLCONFIG, "studio volumetric reflection intensity (0-3)" );
+CVAR_DEFINE_AUTO( r_soulness_studio_volumetric_reflections_distance, "48", FCVAR_GLCONFIG, "maximum studio volumetric reflection ray distance" );
+CVAR_DEFINE_AUTO( r_soulness_studio_volumetric_reflections_quality, "2", FCVAR_GLCONFIG, "studio volumetric reflection quality (1-4)" );
+CVAR_DEFINE_AUTO( r_soulness_studio_volumetric_reflections_thickness, "0.02", FCVAR_GLCONFIG, "studio volumetric reflection depth intersection thickness (0.001-0.08)" );
 CVAR_DEFINE_AUTO( r_soulness_sunshafts, "0", FCVAR_GLCONFIG, "Soulness screen-space sun shafts strength (0 disables, 1 normal)" );
 CVAR_DEFINE_AUTO( r_soulness_gi, "0", FCVAR_GLCONFIG, "Soulness depth-aware screen-space indirect lighting and color bleeding (0 disables)" );
 #if XASH_WIN32 && !XASH_GLES
@@ -1350,6 +1355,11 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_ssr_intensity );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_ssr );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_ssr_intensity );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_volumetric_reflections );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_volumetric_reflections_intensity );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_volumetric_reflections_distance );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_volumetric_reflections_quality );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_volumetric_reflections_thickness );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_sunshafts );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_gi );
 #if XASH_WIN32 && !XASH_GLES
