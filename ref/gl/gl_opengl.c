@@ -59,7 +59,7 @@ CVAR_DEFINE_AUTO( r_soulness_glossiness, "0", FCVAR_GLCONFIG, "enable glossiness
 CVAR_DEFINE_AUTO( r_soulness_reflection, "3", FCVAR_GLCONFIG, "set environment reflection strength for studio models and fabric (0-4)" );
 CVAR_DEFINE_AUTO( r_soulness_reflection_intensity, "1", FCVAR_GLCONFIG, "set additional studio model environment reflection intensity (0-4)" );
 CVAR_DEFINE_AUTO( r_soulness_reflection_ambient, "0", FCVAR_GLCONFIG, "set ambient contribution to studio model environment reflections (0-4)" );
-CVAR_DEFINE_AUTO( r_soulness_reflection_extendef,"0", FCVAR_GLCONFIG, "set extend of reflection environment studio models (0-2)' );
+CVAR_DEFINE_AUTO( r_soulness_reflection_extendef,"0", FCVAR_GLCONFIG, "set extend of reflection environment studio models (0-2)" );
 CVAR_DEFINE_AUTO( r_soulness_envmap, "0", FCVAR_GLCONFIG, "internal studio material environment-map reflection strength" );
 CVAR_DEFINE_AUTO( r_soulness_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sun specular highlights on studio models" );
 CVAR_DEFINE_AUTO( r_studio_sun, "0", FCVAR_GLCONFIG, "enable directional sunlight on studio models (0-3)" );
