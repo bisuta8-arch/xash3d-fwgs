@@ -839,6 +839,11 @@ extern convar_t	r_soulness_ssr;
 extern convar_t	r_soulness_ssr_intensity;
 extern convar_t	r_soulness_studio_ssr;
 extern convar_t	r_soulness_studio_ssr_intensity;
+extern convar_t r_soulness_studio_volumetric_reflections;
+extern convar_t r_soulness_studio_volumetric_reflections_intensity;
+extern convar_t r_soulness_studio_volumetric_reflections_distance;
+extern convar_t r_soulness_studio_volumetric_reflections_quality;
+extern convar_t r_soulness_studio_volumetric_reflections_thickness;
 extern convar_t	r_soulness_sunshafts;
 extern convar_t	r_soulness_gi;
 #if XASH_WIN32 && !XASH_GLES
