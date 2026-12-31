@@ -1765,7 +1765,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
 
 	illum = Q_min( illum, 255.0f );
 
-	*lv = LightToTexGamma( illum * 4 ) / 1023.0f;
+	*lv = LightToTexGamma( illum * ( gl_overbright_studio.value ? 4.0f : 1.0f )) / 1023.0f;
 }
 
 /*
