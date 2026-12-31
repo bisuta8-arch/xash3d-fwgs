@@ -459,7 +459,7 @@ static qboolean R_StudioPBRBegin( int basetex )
 	gloss=r_soulness_glossiness.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_GLOSSINESS):0;
 	emissive=R_StudioGetPBRTexture(basetex,STUDIO_PBR_EMISSIVE);
 	fabric=r_soulness_fabric.value>0.0f?R_StudioGetPBRTexture(basetex,STUDIO_PBR_FABRIC):0;
-	if(r_soulness_studio_ssr.value>0.0f && units>11 && GL_SoulnessCaptureStudioScene(&studioSceneColor,&studioSceneDepth,studioViewport))
+	if(r_soulness_studio_ssr.value>3.0f && units>11 && GL_SoulnessCaptureStudioScene(&studioSceneColor,&studioSceneDepth,studioViewport))
 		studioSSR=true;
 
 	/* Unit 8 is preferred; fall back to unit 7 on hardware with 8 units.
