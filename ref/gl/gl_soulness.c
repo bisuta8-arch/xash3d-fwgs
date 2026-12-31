@@ -1,7 +1,7 @@
 #include "gl_local.h"
 #include "gl_soulness.h"
 
-#if XASH_GLES && XASH_GL4ES
+#if XASH_GL4ES
 CVAR_DEFINE_AUTO( r_soulness_envmap, "1", FCVAR_GLCONFIG, "enable Soulness environment mapping" );
 CVAR_DEFINE_AUTO( r_soulness_fabric, "1", FCVAR_GLCONFIG, "enable Soulness fabric material effect" );
 CVAR_DEFINE_AUTO( r_soulness_normal, "1", FCVAR_GLCONFIG, "enable Soulness normal mapping" );
