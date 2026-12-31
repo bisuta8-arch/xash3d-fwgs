@@ -41,6 +41,7 @@ typedef struct
 CVAR_DEFINE_AUTO( r_shadows, "0", 0, "draw ugly shadows" );
 CVAR_DEFINE_AUTO( r_soulness_fabric, "1", FCVAR_GLCONFIG, "enable tactile fabric shading for studio models" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_reflection, "0", FCVAR_GLCONFIG, "enable environment reflections on fabric studio materials (0-1)" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_reflection_intensity, "3", FCVAR_GLCONFIG, "fabric environment reflection intensity (0-3)" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_type, "-1", FCVAR_GLCONFIG, "fabric profile override: -1 uses each fabric map, 0 cotton, 1 wool, 2 silk, 3 denim, 4 leather, 5 synthetic, 6 knit" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_intensity, "1", FCVAR_GLCONFIG, "fabric surface effect intensity" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_detail, "1", FCVAR_GLCONFIG, "fabric weave microdetail intensity" );
@@ -565,7 +566,9 @@ static qboolean R_StudioPBRBegin( int basetex )
 	studioPBRUniform1f(studioPBRHasEnvMap,envmap?1.0f:0.0f);
 	studioPBRUniform1i(studioPBREnvMapSampler,envmapUnit>=0?envmapUnit:8);
 	studioPBRUniform1f(studioPBREnvMapStrength,bound(0.0f,r_soulness_reflection.value,1.0f)*bound(0.0f,r_soulness_reflection_intensity.value,3.0f));
-	studioPBRUniform1f(studioPBRFabricReflection,bound(0.0f,r_soulness_fabric_reflection.value,1.0f));
+	studioPBRUniform1f(studioPBRFabricReflection,
+		bound(0.0f,r_soulness_fabric_reflection.value,1.0f) *
+		bound(0.0f,r_soulness_fabric_reflection_intensity.value,3.0f));
 	studioPBRUniform1i(studioPBREmissiveSampler,emissiveUnit>=0?emissiveUnit:7);
 	studioPBRUniform1f(studioPBRHasEmissive,emissiveUnit>=0?1.0f:0.0f);
 	studioPBRUniform1f(studioPBRSSRStrength,studioSSR?bound(0.0f,r_soulness_studio_ssr_intensity.value,3.0f):0.0f);
@@ -656,6 +659,7 @@ void R_StudioInit( void )
 	Matrix3x4_LoadIdentity( g_studio.rotationmatrix );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_reflection );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_reflection_intensity );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_type );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_intensity );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_detail );
