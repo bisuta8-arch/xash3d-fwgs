@@ -1375,6 +1375,7 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_reflection_intensity );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_reflection_ambient );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_reflection_extended );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_reflection_flatshade );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_envmap );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio_sun );
 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sun );
