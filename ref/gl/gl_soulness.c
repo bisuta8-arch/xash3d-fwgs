@@ -47,11 +47,20 @@ static const GLcharARB gl_soulness_fragment_source[] =
 	"#version 100\n"
 	"precision mediump float;\n"
 	"uniform sampler2D uBaseTexture;\n"
+	"uniform float uNormalMapping;\n"
 	"varying vec2 vTexCoord;\n"
 	"varying vec4 vColor;\n"
+	"varying vec3 vNormal;\n"
+	"varying vec3 vTangent;\n"
+	"varying vec3 vBitangent;\n"
 	"void main(void)\n"
 	"{\n"
-	"    gl_FragColor = texture2D(uBaseTexture, vTexCoord) * vColor;\n"
+	"    vec3 N = normalize(vNormal);\n"
+	"    vec3 T = normalize(vTangent);\n"
+	"    vec3 B = normalize(vBitangent);\n"
+	"    vec3 mappedNormal = normalize(mat3(T, B, N) * vec3(0.0, 0.0, 1.0));\n"
+	"    float normalFactor = mix(1.0, max(mappedNormal.z, 0.0), uNormalMapping);\n"
+	"    gl_FragColor = texture2D(uBaseTexture, vTexCoord) * vColor * normalFactor;\n"
 	"}\n";
 
 static void GL_SoulnessPrintObjectLog( GLhandleARB object, const char *label )
