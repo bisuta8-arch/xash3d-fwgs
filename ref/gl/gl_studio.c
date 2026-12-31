@@ -1862,10 +1862,10 @@ static void R_StudioSetupLighting( alight_t *plight )
 
 	if( RI.currententity != NULL )
 		scale = RI.currententity->curstate.scale;
-	g_studio.ambientlight +=
-    32.0f * bound( 0.0f, r_studio_ambient.value, 1.0f );
+g_studio.ambientlight = plight->ambientlight;
 
-	g_studio.ambientlight = plight->ambientlight;
+g_studio.ambientlight +=
+    32.0f * bound( 0.0f, r_studio_ambient.value, 1.0f );
 #if XASH_WIN32 && !XASH_GLES
 	// Add a restrained solar ambient fill without replacing the engine light estimate.
 	if( gl_renderer.value > 0.0f && r_sun_ambient.value > 0.0f )
