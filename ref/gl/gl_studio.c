@@ -1434,7 +1434,7 @@ static void R_LightLambert( vec4_t light[MAX_LOCALLIGHTS], const vec3_t normal, 
 	}
 }
 
-static void R_StudioSetColorArray( short *ptricmds, vec3_t *pstudionorms, byte *color )
+static void R_StudioSetColorArray( const short *ptricmds, vec3_t *pstudionorms, byte *color )
 {
 	float	*lv = (float *)g_studio.lightvalues[ptricmds[1]];
 
@@ -1905,110 +1905,26 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
 	}
 }
 
-static void R_StudioBuildTangentBasis( uint startverts, uint startelems )
+#if XASH_GL4ES
+static qboolean R_StudioTrySoulness( short *ptricmds, vec3_t *pstudionorms, float s, float t )
 {
-	uint i;
+	float modelview[16], projection[16];
 
-	for( i = startverts; i < g_studio.numverts; i++ )
-	{
-		VectorClear( g_studio.arraytangents[i] );
-		VectorClear( g_studio.arraybitangents[i] );
-	}
-
-	for( i = startelems; i + 2 < g_studio.numelems; i += 3 )
-	{
-		unsigned int i0 = g_studio.arrayelems[i + 0];
-		unsigned int i1 = g_studio.arrayelems[i + 1];
-		unsigned int i2 = g_studio.arrayelems[i + 2];
-		vec3_t edge1, edge2, tangent, bitangent;
-		float du1, dv1, du2, dv2, determinant, invdet;
-
-		if( i0 < startverts || i1 < startverts || i2 < startverts ||
-			i0 >= g_studio.numverts || i1 >= g_studio.numverts || i2 >= g_studio.numverts )
-			continue;
-
-		VectorSubtract( g_studio.arrayverts[i1], g_studio.arrayverts[i0], edge1 );
-		VectorSubtract( g_studio.arrayverts[i2], g_studio.arrayverts[i0], edge2 );
-		du1 = g_studio.arraycoord[i1][0] - g_studio.arraycoord[i0][0];
-		dv1 = g_studio.arraycoord[i1][1] - g_studio.arraycoord[i0][1];
-		du2 = g_studio.arraycoord[i2][0] - g_studio.arraycoord[i0][0];
-		dv2 = g_studio.arraycoord[i2][1] - g_studio.arraycoord[i0][1];
-		determinant = du1 * dv2 - du2 * dv1;
-		if( determinant > -0.000001f && determinant < 0.000001f )
-			continue;
-
-		invdet = 1.0f / determinant;
-		VectorScale( edge1, dv2, tangent );
-		VectorMA( tangent, -dv1, edge2, tangent );
-		VectorScale( tangent, invdet, tangent );
-		VectorScale( edge2, du1, bitangent );
-		VectorMA( bitangent, -du2, edge1, bitangent );
-		VectorScale( bitangent, invdet, bitangent );
-
-		VectorAdd( g_studio.arraytangents[i0], tangent, g_studio.arraytangents[i0] );
-		VectorAdd( g_studio.arraytangents[i1], tangent, g_studio.arraytangents[i1] );
-		VectorAdd( g_studio.arraytangents[i2], tangent, g_studio.arraytangents[i2] );
-		VectorAdd( g_studio.arraybitangents[i0], bitangent, g_studio.arraybitangents[i0] );
-		VectorAdd( g_studio.arraybitangents[i1], bitangent, g_studio.arraybitangents[i1] );
-		VectorAdd( g_studio.arraybitangents[i2], bitangent, g_studio.arraybitangents[i2] );
-	}
-
-	for( i = startverts; i < g_studio.numverts; i++ )
-	{
-		vec3_t normal, tangent, axis;
-
-		VectorCopy( g_studio.arraynorms[i], normal );
-		VectorNormalize( normal );
-		VectorCopy( g_studio.arraytangents[i], tangent );
-		VectorMA( tangent, -DotProduct( tangent, normal ), normal, tangent );
-		if( DotProduct( tangent, tangent ) < 0.000001f )
-		{
-			if( fabs( normal[2] ) < 0.999f )
-				VectorSet( axis, 0.0f, 0.0f, 1.0f );
-			else
-				VectorSet( axis, 0.0f, 1.0f, 0.0f );
-			CrossProduct( axis, normal, tangent );
-		}
-		VectorNormalize( tangent );
-		VectorCopy( tangent, g_studio.arraytangents[i] );
-		CrossProduct( normal, tangent, axis );
-		if( DotProduct( axis, g_studio.arraybitangents[i] ) < 0.0f )
-			VectorScale( axis, -1.0f, axis );
-		VectorCopy( axis, g_studio.arraybitangents[i] );
-		VectorNormalize( g_studio.arraybitangents[i] );
-	}
-}
-
-static qboolean R_StudioTrySoulness( uint startverts, uint startelems )
-{
-	if( g_studio.numelems == startelems )
-		return false;
-
-	/* Keep special, fogged and alpha-tested meshes on the original renderer. */
+	/* Special render states remain on the established renderer. */
 	if( RI.currententity->curstate.rendermode != kRenderNormal ||
 		glState.isFogEnabled || pglIsEnabled( GL_ALPHA_TEST ) ||
 		( g_nFaceFlags & ( STUDIO_NF_CHROME | STUDIO_NF_UV_COORDS )) ||
 		( g_nForceFaceFlags & STUDIO_NF_CHROME ))
 		return false;
 
-	R_StudioBuildTangentBasis( startverts, startelems );
-
-	float modelview[16], projection[16];
 	Matrix4x4_ToArrayFloatGL( RI.modelviewMatrix, modelview );
 	Matrix4x4_ToArrayFloatGL( RI.projectionMatrix, projection );
 
-	if( !GL_SoulnessStudioBegin(
-		g_soulness_base_texture,
-		(const float *)g_studio.arrayverts, (const float *)g_studio.arraycoord,
-		(const byte *)g_studio.arraycolor, (const float *)g_studio.arraynorms,
-		(const float *)g_studio.arraytangents, (const float *)g_studio.arraybitangents,
-		modelview, projection ))
-		return false;
-
-	GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
-	GL_SoulnessStudioEnd();
-	return true;
+	return GL_SoulnessStudioDrawMesh( g_soulness_base_texture, ptricmds,
+		pstudionorms, g_studio.verts, g_studio.norms, s, t,
+		R_StudioSetColorArray, modelview, projection );
 }
+#endif
 
 static void R_StudioDrawArrays( uint startverts, uint startelems )
 {
@@ -2090,33 +2006,29 @@ static void R_StudioSubmitMesh( short *ptricmds, vec3_t *pstudionorms, float s, 
 	{
 		// R_StudioDrawTruformMesh( ptricmds, pstudionorms, s, t, shellscale, tesslevel );
 	}
-	else if(
-#if XASH_GL4ES
-		( r_studio_drawelements.value || r_soulness_studio.value ) &&
-#else
-		r_studio_drawelements.value &&
-#endif
-		R_StudioCanBuildArrayMesh( ptricmds ))
+	else
 	{
-		uint startArrayVerts = g_studio.numverts;
-		uint startArrayElems = g_studio.numelems;
-
-		if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
-			R_StudioBuildArrayChromeMesh( ptricmds, pstudionorms, s, t, shellscale );
-		else if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
-			R_StudioBuildArrayFloatMesh( ptricmds, pstudionorms );
-		else
-			R_StudioBuildArrayNormalMesh( ptricmds, pstudionorms, s, t );
-
 #if XASH_GL4ES
-		if( r_soulness_studio.value && R_StudioTrySoulness( startArrayVerts, startArrayElems ))
+		/* Soulness owns its arrays and is independent of DrawElements. */
+		if( r_soulness_studio.value && R_StudioTrySoulness( ptricmds, pstudionorms, s, t ))
 			return;
 #endif
-		if( r_studio_drawelements.value )
+		if( r_studio_drawelements.value && R_StudioCanBuildArrayMesh( ptricmds ))
+		{
+			uint startArrayVerts = g_studio.numverts;
+			uint startArrayElems = g_studio.numelems;
+
+			if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
+				R_StudioBuildArrayChromeMesh( ptricmds, pstudionorms, s, t, shellscale );
+			else if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
+				R_StudioBuildArrayFloatMesh( ptricmds, pstudionorms );
+			else
+				R_StudioBuildArrayNormalMesh( ptricmds, pstudionorms, s, t );
+
 			R_StudioDrawArrays( startArrayVerts, startArrayElems );
+		}
 		else
 		{
-			/* Neither renderer handled this mesh: preserve the legacy path. */
 			if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
 				R_StudioDrawChromeMesh( ptricmds, pstudionorms, s, t, shellscale );
 			else if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
@@ -2125,23 +2037,8 @@ static void R_StudioSubmitMesh( short *ptricmds, vec3_t *pstudionorms, float s, 
 				R_StudioDrawNormalMesh( ptricmds, pstudionorms, s, t );
 		}
 	}
-	else
-	{
-		if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
-			R_StudioDrawChromeMesh( ptricmds, pstudionorms, s, t, shellscale );
-		else if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
-			R_StudioDrawFloatMesh( ptricmds, pstudionorms );
-		else
-			R_StudioDrawNormalMesh( ptricmds, pstudionorms, s, t );
-	}
 }
 
-/*
-===============
-R_StudioDrawPoints
-
-===============
-*/
 static void R_StudioDrawPoints( void )
 {
 	float		shellscale = 0.0f;
