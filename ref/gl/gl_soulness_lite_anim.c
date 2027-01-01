@@ -252,24 +252,22 @@ static void SoulnessLiteAnim_BlendPose( int numbones,
 	}
 }
 
-qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
+qboolean SoulnessLiteAnim_BuildSequencePose(
 	const soulness_lite_model_t *model, const mstudioseqdesc_t *sequence,
 	const void *anim_data, size_t anim_size, float frame,
 	const byte controller_values[MAXSTUDIOCONTROLLERS],
-	const byte blend_values[2], float (*bone_matrices)[3][4],
-	size_t matrix_capacity )
+	const byte blend_values[2], soulness_lite_pose_t *pose )
 {
 	const mstudiobone_t *bones;
 		const mstudioanim_t *animations = (const mstudioanim_t *)anim_data;
 	vec3_t positions[4][MAXSTUDIOBONES];
 	vec4_t quaternions[4][MAXSTUDIOBONES];
 	float adjustments[MAXSTUDIOCONTROLLERS];
-	float local_matrices[MAXSTUDIOBONES][3][4];
 	int numbones, numblends, integer_frame, blend, i;
 	float fraction;
 
 	if( !model || !model->header || !sequence || !anim_data ||
-		!controller_values || !blend_values || !bone_matrices ||
+		!controller_values || !blend_values || !pose ||
 		!isfinite( frame ) || model->header->numseq <= 0 ||
 		model->header->numseq > MAXSTUDIOSEQUENCES )
 		return false;
@@ -277,7 +275,6 @@ qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
 	numbones = model->header->numbones;
 	numblends = sequence->numblends;
 	if( numbones <= 0 || numbones > MAXSTUDIOBONES ||
-		matrix_capacity < (size_t)numbones ||
 		(numblends != 1 && numblends != 2 && numblends != 4) ||
 		sequence->numframes <= 0 )
 		return false;
@@ -375,17 +372,137 @@ qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
 		if( sequence->motiontype & STUDIO_Z ) positions[0][sequence->motionbone][2] = 0.0f;
 	}
 
+	pose->numbones = numbones;
 	for( i = 0; i < numbones; ++i )
 	{
-		SoulnessLiteAnim_QuaternionToMatrix( quaternions[0][i],
-			local_matrices[i], positions[0][i] );
-		if( bones[i].parent == -1 )
-			memcpy( bone_matrices[i], local_matrices[i], sizeof( local_matrices[i] ));
-		else
-			SoulnessLiteAnim_Concat( bone_matrices[i],
-				(const float (*)[4])bone_matrices[bones[i].parent],
-				(const float (*)[4])local_matrices[i] );
+		VectorCopy( positions[0][i], pose->positions[i] );
+		Vector4Copy( quaternions[0][i], pose->quaternions[i] );
 	}
 
 	return true;
+}
+
+
+qboolean SoulnessLiteAnim_BlendPoses( const soulness_lite_model_t *model,
+	const soulness_lite_pose_t *from_pose, const soulness_lite_pose_t *to_pose,
+	float fraction, soulness_lite_pose_t *output )
+{
+	int i;
+	if( !model || !model->header || !from_pose || !to_pose || !output ||
+		from_pose->numbones != model->header->numbones ||
+		to_pose->numbones != model->header->numbones ||
+		!isfinite( fraction ) )
+		return false;
+
+	if( fraction < 0.0f ) fraction = 0.0f;
+	if( fraction > 1.0f ) fraction = 1.0f;
+	output->numbones = from_pose->numbones;
+	for( i = 0; i < output->numbones; ++i )
+	{
+		VectorLerp( from_pose->positions[i], fraction, to_pose->positions[i],
+			output->positions[i] );
+		QuaternionSlerp( from_pose->quaternions[i], to_pose->quaternions[i],
+			fraction, output->quaternions[i] );
+	}
+	return true;
+}
+
+/*
+ * Apply the GoldSrc player gait split: retain the upper spine/torso from the
+ * base sequence and copy gait-local transforms for the legs. The legacy
+ * renderer uses the "Bip01 Spine" and "Bip01 Pelvis" bone names for this.
+ */
+qboolean SoulnessLiteAnim_ApplyGaitPose( const soulness_lite_model_t *model,
+	const soulness_lite_pose_t *base_pose, const soulness_lite_pose_t *gait_pose,
+	soulness_lite_pose_t *output )
+{
+	const mstudiobone_t *bones;
+	qboolean copy_bones = true;
+	int i, numbones;
+
+	if( !model || !model->header || !base_pose || !gait_pose || !output )
+		return false;
+	numbones = model->header->numbones;
+	if( numbones <= 0 || numbones > MAXSTUDIOBONES ||
+		base_pose->numbones != numbones || gait_pose->numbones != numbones ||
+		!SoulnessLiteAnim_RangeValid( model, model->header->boneindex,
+			(size_t)numbones, sizeof( mstudiobone_t ) ) )
+		return false;
+
+	bones = (const mstudiobone_t *)( model->data + model->header->boneindex );
+	output->numbones = numbones;
+	for( i = 0; i < numbones; ++i )
+	{
+		int parent = bones[i].parent;
+		if( parent < -1 || parent >= i )
+			return false;
+
+		if( strncmp( bones[i].name, "Bip01 Spine", MAXSTUDIONAME ) == 0 )
+			copy_bones = false;
+		else if( parent >= 0 &&
+			strncmp( bones[parent].name, "Bip01 Pelvis", MAXSTUDIONAME ) == 0 )
+			copy_bones = true;
+
+		if( copy_bones )
+		{
+			VectorCopy( gait_pose->positions[i], output->positions[i] );
+			Vector4Copy( gait_pose->quaternions[i], output->quaternions[i] );
+		}
+		else
+		{
+			VectorCopy( base_pose->positions[i], output->positions[i] );
+			Vector4Copy( base_pose->quaternions[i], output->quaternions[i] );
+		}
+	}
+	return true;
+}
+
+qboolean SoulnessLiteAnim_BuildBoneMatricesFromPose(
+	const soulness_lite_model_t *model, const soulness_lite_pose_t *pose,
+	float (*bone_matrices)[3][4], size_t matrix_capacity )
+{
+	const mstudiobone_t *bones;
+	float local[3][4];
+	int i, numbones;
+
+	if( !model || !model->header || !pose || !bone_matrices )
+		return false;
+	numbones = model->header->numbones;
+	if( numbones <= 0 || numbones > MAXSTUDIOBONES ||
+		pose->numbones != numbones || matrix_capacity < (size_t)numbones ||
+		!SoulnessLiteAnim_RangeValid( model, model->header->boneindex,
+			(size_t)numbones, sizeof( mstudiobone_t ) ) )
+		return false;
+
+	bones = (const mstudiobone_t *)( model->data + model->header->boneindex );
+	for( i = 0; i < numbones; ++i )
+	{
+		if( bones[i].parent < -1 || bones[i].parent >= i )
+			return false;
+		SoulnessLiteAnim_QuaternionToMatrix( pose->quaternions[i], local,
+			pose->positions[i] );
+		if( bones[i].parent == -1 )
+			memcpy( bone_matrices[i], local, sizeof( local ) );
+		else
+			SoulnessLiteAnim_Concat( bone_matrices[i],
+				(const float (*)[4])bone_matrices[bones[i].parent],
+				(const float (*)[4])local );
+	}
+	return true;
+}
+
+qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
+	const soulness_lite_model_t *model, const mstudioseqdesc_t *sequence,
+	const void *anim_data, size_t anim_size, float frame,
+	const byte controller_values[MAXSTUDIOCONTROLLERS],
+	const byte blend_values[2], float (*bone_matrices)[3][4],
+	size_t matrix_capacity )
+{
+	soulness_lite_pose_t pose;
+	if( !bone_matrices || !SoulnessLiteAnim_BuildSequencePose( model,
+		sequence, anim_data, anim_size, frame, controller_values,
+		blend_values, &pose ))
+		return false;
+	return SoulnessLiteAnim_BuildBoneMatricesFromPose( model, &pose,
+		bone_matrices, matrix_capacity );
 }
