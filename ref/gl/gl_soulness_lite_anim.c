@@ -260,8 +260,7 @@ qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
 	size_t matrix_capacity )
 {
 	const mstudiobone_t *bones;
-	const mstudiobonecontroller_t *controllers = NULL;
-	const mstudioanim_t *animations = (const mstudioanim_t *)anim_data;
+		const mstudioanim_t *animations = (const mstudioanim_t *)anim_data;
 	vec3_t positions[4][MAXSTUDIOBONES];
 	vec4_t quaternions[4][MAXSTUDIOBONES];
 	float adjustments[MAXSTUDIOCONTROLLERS];
@@ -285,10 +284,11 @@ qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
 	/* Require the sequence descriptor to belong to this validated MDL. */
 	if( !SoulnessLiteAnim_RangeValid( model, model->header->seqindex,
 		(size_t)model->header->numseq, sizeof( mstudioseqdesc_t ) ) ||
-		(const byte *)sequence < model->data + model->header->seqindex ||
-		(const byte *)sequence + sizeof( *sequence ) >
-			model->data + model->header->seqindex +
-			(size_t)model->header->numseq * sizeof( mstudioseqdesc_t ) )
+		((uintptr_t)sequence < (uintptr_t)( model->data + model->header->seqindex ) ||
+		(uintptr_t)sequence - (uintptr_t)( model->data + model->header->seqindex ) >
+			(size_t)model->header->numseq * sizeof( mstudioseqdesc_t ) - sizeof( mstudioseqdesc_t ) ||
+		((uintptr_t)sequence - (uintptr_t)( model->data + model->header->seqindex )) %
+			sizeof( mstudioseqdesc_t ) != 0 )
 		return false;
 
 	if( !SoulnessLiteAnim_RangeValid( model, model->header->boneindex,
@@ -304,8 +304,6 @@ qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
 			(size_t)model->header->numbonecontrollers,
 			sizeof( mstudiobonecontroller_t ) ))
 			return false;
-		controllers = (const mstudiobonecontroller_t *)( model->data +
-			model->header->bonecontrollerindex );
 	}
 
 	if( (size_t)numbones > anim_size / ( sizeof( mstudioanim_t ) * (size_t)numblends ))
