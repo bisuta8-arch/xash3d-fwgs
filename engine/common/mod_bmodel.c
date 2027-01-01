@@ -2640,6 +2640,22 @@ static void Mod_TextureReplacementReport( const char *modelname, const char *tex
 		Con_Printf( "Looking for %s:%s%s tex replacement..." S_RED "FAIL (%s)\n", modelname, texname, type, foundpath );
 }
 
+static qboolean Mod_SearchForDDSReplacement( char *out, size_t size, const char *modelname, const char *texname, const char *type )
+{
+	const char *subdirs[] = { modelname, "common" };
+
+	for( int i = 0; i < ARRAYSIZE( subdirs ); i++ )
+	{
+		if( Q_snprintf( out, size, "textures/%s/%s%s.dds", subdirs[i], texname, type ) < 0 )
+			continue; // truncated name
+
+		if( g_fsapi.FileExists( out, false ))
+			return true; // found, load it
+	}
+
+	return false;
+}
+
 static qboolean Mod_SearchForTextureReplacement( char *out, size_t size, const char *modelname, const char *texname, const char *type )
 {
 	const char *subdirs[] = { modelname, "common" };
@@ -2672,23 +2688,21 @@ static void Mod_InitSkyClouds( model_t *mod, const mip_t *mt, const byte *mtdata
 	if( !ref.initialized )
 		return;
 
-	if( Mod_AllowMaterials( ))
 	{
 		rgbdata_t *pic;
 
-		if( Mod_SearchForTextureReplacement( texname, sizeof( texname ), mod->name, mt->name, "_solid" ))
+		if( Mod_SearchForDDSReplacement( texname, sizeof( texname ), mod->name, mt->name, "_solid" ))
 		{
 			pic = FS_LoadImage( texname, NULL, 0 );
 			if( pic )
 			{
-				// need to do rename texture to properly cleanup these textures on reload
 				solidskyTexture = GL_LoadTextureInternal( "solid_sky", pic, TF_NOMIPMAP );
 				Mod_TextureReplacementReport( mod->name, mt->name, "_solid", solidskyTexture, texname );
 				FS_FreeImage( pic );
 			}
 		}
 
-		if( Mod_SearchForTextureReplacement( texname, sizeof( texname ), mod->name, mt->name, "_alpha" ))
+		if( Mod_SearchForDDSReplacement( texname, sizeof( texname ), mod->name, mt->name, "_alpha" ))
 		{
 			pic = FS_LoadImage( texname, NULL, 0 );
 			if( pic )
@@ -2696,6 +2710,32 @@ static void Mod_InitSkyClouds( model_t *mod, const mip_t *mt, const byte *mtdata
 				alphaskyTexture = GL_LoadTextureInternal( "alpha_sky", pic, TF_NOMIPMAP );
 				Mod_TextureReplacementReport( mod->name, mt->name, "_alpha", alphaskyTexture, texname );
 				FS_FreeImage( pic );
+			}
+		}
+
+		// Keep the legacy TGA material path and its host_allow_materials gate.
+		if( Mod_AllowMaterials( ))
+		{
+			if( !solidskyTexture && Mod_SearchForTextureReplacement( texname, sizeof( texname ), mod->name, mt->name, "_solid" ))
+			{
+				pic = FS_LoadImage( texname, NULL, 0 );
+				if( pic )
+				{
+					solidskyTexture = GL_LoadTextureInternal( "solid_sky", pic, TF_NOMIPMAP );
+					Mod_TextureReplacementReport( mod->name, mt->name, "_solid", solidskyTexture, texname );
+					FS_FreeImage( pic );
+				}
+			}
+
+			if( !alphaskyTexture && Mod_SearchForTextureReplacement( texname, sizeof( texname ), mod->name, mt->name, "_alpha" ))
+			{
+				pic = FS_LoadImage( texname, NULL, 0 );
+				if( pic )
+				{
+					alphaskyTexture = GL_LoadTextureInternal( "alpha_sky", pic, TF_NOMIPMAP );
+					Mod_TextureReplacementReport( mod->name, mt->name, "_alpha", alphaskyTexture, texname );
+					FS_FreeImage( pic );
+				}
 			}
 		}
 
@@ -2856,17 +2896,24 @@ static void Mod_LoadTextureData( model_t *mod, dbspmodel_t *bmod, int textureInd
 	if( safemtname[0] == '*' )
 		safemtname[0] = '!'; // replace unexpected symbol
 
-	if( Mod_AllowMaterials( ))
-	{
 #if !XASH_DEDICATED
-		if( Mod_SearchForTextureReplacement( texpath, sizeof( texpath ), mod->name, safemtname, "" ))
-		{
-			texture->gl_texturenum = ref.dllFuncs.GL_LoadTexture( texpath, NULL, 0, txFlags );
-			load_external = texture->gl_texturenum != 0;
-			Mod_TextureReplacementReport( mod->name, safemtname, "", texture->gl_texturenum, texpath );
-		}
-#endif // !XASH_DEDICATED
+	// DDS replacements in textures/maps/<map>/ are independent of host_allow_materials.
+	if( Mod_SearchForDDSReplacement( texpath, sizeof( texpath ), mod->name, safemtname, "" ))
+	{
+		texture->gl_texturenum = ref.dllFuncs.GL_LoadTexture( texpath, NULL, 0, txFlags );
+		load_external = texture->gl_texturenum != 0;
+		Mod_TextureReplacementReport( mod->name, safemtname, "", texture->gl_texturenum, texpath );
 	}
+
+	// Preserve the legacy TGA replacement path and its existing gate.
+	if( !texture->gl_texturenum && Mod_AllowMaterials( ) &&
+		Mod_SearchForTextureReplacement( texpath, sizeof( texpath ), mod->name, safemtname, "" ))
+	{
+		texture->gl_texturenum = ref.dllFuncs.GL_LoadTexture( texpath, NULL, 0, txFlags );
+		load_external = texture->gl_texturenum != 0;
+		Mod_TextureReplacementReport( mod->name, safemtname, "", texture->gl_texturenum, texpath );
+	}
+#endif // !XASH_DEDICATED
 
 	// Try WAD texture (force while r_wadtextures is 1)
 	if( !texture->gl_texturenum && (( r_wadtextures.value && world.wadcount > 0 ) || mipTex.offsets[0] <= 0 ))
