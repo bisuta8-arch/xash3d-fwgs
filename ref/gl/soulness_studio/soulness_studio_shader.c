@@ -1,11 +1,242 @@
 /*
  * soulness_studio_shader.c
  *
- * Standalone material shader source for the independent Soulness Studio
- * renderer. GLSL ES 1.00 only; no FBO, post-processing, or legacy renderer
- * state is referenced here.
+ * Standalone GLSL ES 1.00 shader source and program lifecycle. This module
+ * owns only its program; geometry submission and texture loading belong to
+ * the independent Studio backend.
  */
 #include "soulness_studio_shader.h"
+
+#if XASH_GL4ES
+static soulness_studio_shader_interface_t s_shader;
+static qboolean s_shader_ready;
+
+static void SoulnessStudioShader_PrintLog( GLhandleARB object, const char *label )
+{
+ GLint length = 0;
+ GLsizei written = 0;
+ char log[1024];
+
+ pglGetObjectParameterivARB( object, GL_OBJECT_INFO_LOG_LENGTH_ARB, &length );
+ if( length <= 1 )
+  return;
+ if( length > (GLint)sizeof( log ))
+  length = sizeof( log );
+ pglGetInfoLogARB( object, length, &written, log );
+ if( written > 0 )
+ {
+  log[written < (GLsizei)sizeof( log ) ? written : sizeof( log ) - 1] = '\0';
+  gEngfuncs.Con_Printf( "Soulness Studio shader: %s log:\n%s\n", label, log );
+ }
+}
+
+static GLhandleARB SoulnessStudioShader_Compile( GLenum type, const char *source, const char *label )
+{
+ GLhandleARB shader;
+ GLint compiled = GL_FALSE;
+
+ shader = pglCreateShaderObjectARB( type );
+ if( !shader )
+ {
+  gEngfuncs.Con_Printf( "Soulness Studio shader: failed to create %s\n", label );
+  return 0;
+ }
+ pglShaderSourceARB( shader, 1, (const GLcharARB **)&source, NULL );
+ pglCompileShaderARB( shader );
+ pglGetObjectParameterivARB( shader, GL_OBJECT_COMPILE_STATUS_ARB, &compiled );
+ if( compiled != GL_TRUE )
+ {
+  SoulnessStudioShader_PrintLog( shader, label );
+  pglDeleteObjectARB( shader );
+  return 0;
+ }
+ return shader;
+}
+
+static void SoulnessStudioShader_ResetInterface( void )
+{
+ memset( &s_shader, 0, sizeof( s_shader ));
+ s_shader.program = 0;
+ s_shader.modelview = -1;
+ s_shader.projection = -1;
+ s_shader.base_texture = -1;
+ s_shader.normal_map = -1;
+ s_shader.roughness_map = -1;
+ s_shader.metalness_map = -1;
+ s_shader.ao_map = -1;
+ s_shader.emissive_map = -1;
+ s_shader.env_map = -1;
+ s_shader.has_normal_map = -1;
+ s_shader.has_roughness_map = -1;
+ s_shader.has_metalness_map = -1;
+ s_shader.has_ao_map = -1;
+ s_shader.has_emissive_map = -1;
+ s_shader.has_env_map = -1;
+ s_shader.light_direction = -1;
+ s_shader.light_color = -1;
+ s_shader.ambient_color = -1;
+ s_shader.emissive_color = -1;
+ s_shader.shading.enabled = -1;
+ s_shader.shading.diffuse = -1;
+ s_shader.shading.specular = -1;
+ s_shader.shading.roughness = -1;
+ s_shader.shading.metalness = -1;
+ s_shader.shading.normal_strength = -1;
+ s_shader.shading.ao_strength = -1;
+ s_shader.shading.envmap_strength = -1;
+ s_shader.shading.fresnel = -1;
+ s_shader.shading.emissive = -1;
+}
+
+qboolean SoulnessStudioShader_Init( void )
+{
+ GLhandleARB vertex_shader = 0;
+ GLhandleARB fragment_shader = 0;
+ GLint linked = GL_FALSE;
+
+ if( s_shader_ready )
+  return true;
+
+ SoulnessStudioShader_ResetInterface();
+
+ if( !GL_Support( GL_SHADER_GLSL100_EXT ))
+ {
+  gEngfuncs.Con_Printf( "Soulness Studio shader: GLSL ES 1.00 is unavailable\n" );
+  return false;
+ }
+#if !XASH_GL_STATIC
+ if( !GL_Support( GL_SHADER_OBJECTS_EXT ))
+ {
+  gEngfuncs.Con_Printf( "Soulness Studio shader: shader object functions are unavailable\n" );
+  return false;
+ }
+#endif
+
+ vertex_shader = SoulnessStudioShader_Compile( GL_VERTEX_SHADER_ARB,
+  soulness_studio_vertex_shader, "vertex" );
+ if( !vertex_shader )
+  return false;
+
+ fragment_shader = SoulnessStudioShader_Compile( GL_FRAGMENT_SHADER_ARB,
+  soulness_studio_fragment_shader, "fragment" );
+ if( !fragment_shader )
+ {
+  pglDeleteObjectARB( vertex_shader );
+  return false;
+ }
+
+ s_shader.program = pglCreateProgramObjectARB();
+ if( !s_shader.program )
+ {
+  gEngfuncs.Con_Printf( "Soulness Studio shader: failed to create program\n" );
+  pglDeleteObjectARB( vertex_shader );
+  pglDeleteObjectARB( fragment_shader );
+  return false;
+ }
+
+ pglAttachObjectARB( s_shader.program, vertex_shader );
+ pglAttachObjectARB( s_shader.program, fragment_shader );
+ pglBindAttribLocationARB( s_shader.program, SOULNESS_STUDIO_ATTR_POSITION, "aPosition" );
+ pglBindAttribLocationARB( s_shader.program, SOULNESS_STUDIO_ATTR_NORMAL, "aNormal" );
+ pglBindAttribLocationARB( s_shader.program, SOULNESS_STUDIO_ATTR_TEXCOORD, "aTexCoord" );
+ pglBindAttribLocationARB( s_shader.program, SOULNESS_STUDIO_ATTR_TANGENT, "aTangent" );
+ pglBindAttribLocationARB( s_shader.program, SOULNESS_STUDIO_ATTR_BITANGENT, "aBitangent" );
+ pglBindAttribLocationARB( s_shader.program, SOULNESS_STUDIO_ATTR_COLOR, "aColor" );
+ pglLinkProgramARB( s_shader.program );
+ pglGetObjectParameterivARB( s_shader.program, GL_OBJECT_LINK_STATUS_ARB, &linked );
+
+ pglDeleteObjectARB( vertex_shader );
+ pglDeleteObjectARB( fragment_shader );
+
+ if( linked != GL_TRUE )
+ {
+  SoulnessStudioShader_PrintLog( s_shader.program, "link" );
+  pglDeleteObjectARB( s_shader.program );
+  SoulnessStudioShader_ResetInterface();
+  return false;
+ }
+
+ s_shader.modelview = pglGetUniformLocationARB( s_shader.program, "uModelView" );
+ s_shader.projection = pglGetUniformLocationARB( s_shader.program, "uProjection" );
+ s_shader.base_texture = pglGetUniformLocationARB( s_shader.program, "uBaseTexture" );
+ s_shader.normal_map = pglGetUniformLocationARB( s_shader.program, "uNormalMap" );
+ s_shader.roughness_map = pglGetUniformLocationARB( s_shader.program, "uRoughnessMap" );
+ s_shader.metalness_map = pglGetUniformLocationARB( s_shader.program, "uMetalnessMap" );
+ s_shader.ao_map = pglGetUniformLocationARB( s_shader.program, "uAOMap" );
+ s_shader.emissive_map = pglGetUniformLocationARB( s_shader.program, "uEmissiveMap" );
+ s_shader.env_map = pglGetUniformLocationARB( s_shader.program, "uEnvMap" );
+ s_shader.has_normal_map = pglGetUniformLocationARB( s_shader.program, "uHasNormalMap" );
+ s_shader.has_roughness_map = pglGetUniformLocationARB( s_shader.program, "uHasRoughnessMap" );
+ s_shader.has_metalness_map = pglGetUniformLocationARB( s_shader.program, "uHasMetalnessMap" );
+ s_shader.has_ao_map = pglGetUniformLocationARB( s_shader.program, "uHasAOMap" );
+ s_shader.has_emissive_map = pglGetUniformLocationARB( s_shader.program, "uHasEmissiveMap" );
+ s_shader.has_env_map = pglGetUniformLocationARB( s_shader.program, "uHasEnvMap" );
+ s_shader.light_direction = pglGetUniformLocationARB( s_shader.program, "uLightDirection" );
+ s_shader.light_color = pglGetUniformLocationARB( s_shader.program, "uLightColor" );
+ s_shader.ambient_color = pglGetUniformLocationARB( s_shader.program, "uAmbientColor" );
+ s_shader.emissive_color = pglGetUniformLocationARB( s_shader.program, "uEmissiveColor" );
+ SoulnessStudioShading_GetUniforms( (GLuint)s_shader.program, &s_shader.shading );
+
+ s_shader_ready = true;
+ gEngfuncs.Con_Printf( "Soulness Studio shader: independent GLSL ES 1.00 program linked\n" );
+ return true;
+}
+
+void SoulnessStudioShader_Shutdown( void )
+{
+ if( s_shader.program )
+ {
+  pglUseProgramObjectARB( 0 );
+  pglDeleteObjectARB( s_shader.program );
+ }
+ SoulnessStudioShader_ResetInterface();
+ s_shader_ready = false;
+}
+
+qboolean SoulnessStudioShader_IsReady( void )
+{
+ return s_shader_ready;
+}
+
+GLhandleARB SoulnessStudioShader_GetProgram( void )
+{
+ return s_shader_ready ? s_shader.program : 0;
+}
+
+const soulness_studio_shader_interface_t *SoulnessStudioShader_GetInterface( void )
+{
+ return s_shader_ready ? &s_shader : NULL;
+}
+
+void SoulnessStudioShader_Bind( void )
+{
+ if( !s_shader_ready )
+  return;
+ pglUseProgramObjectARB( s_shader.program );
+ if( s_shader.base_texture >= 0 ) pglUniform1iARB( s_shader.base_texture, 0 );
+ if( s_shader.normal_map >= 0 ) pglUniform1iARB( s_shader.normal_map, 1 );
+ if( s_shader.roughness_map >= 0 ) pglUniform1iARB( s_shader.roughness_map, 2 );
+ if( s_shader.metalness_map >= 0 ) pglUniform1iARB( s_shader.metalness_map, 3 );
+ if( s_shader.ao_map >= 0 ) pglUniform1iARB( s_shader.ao_map, 4 );
+ if( s_shader.emissive_map >= 0 ) pglUniform1iARB( s_shader.emissive_map, 5 );
+ if( s_shader.env_map >= 0 ) pglUniform1iARB( s_shader.env_map, 6 );
+}
+
+void SoulnessStudioShader_UploadShading( void )
+{
+ soulness_studio_shading_params_t params;
+ if( !s_shader_ready )
+  return;
+ SoulnessStudioShading_GetParams( &params );
+ SoulnessStudioShading_UploadUniforms( &s_shader.shading, &params );
+}
+
+void SoulnessStudioShader_Unbind( void )
+{
+ if( s_shader_ready )
+  pglUseProgramObjectARB( 0 );
+}
+#endif
 
 #if XASH_GL4ES
 const char soulness_studio_vertex_shader[] =
