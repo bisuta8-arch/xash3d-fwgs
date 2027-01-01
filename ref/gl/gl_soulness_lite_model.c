@@ -53,6 +53,9 @@ qboolean SoulnessLiteModel_Init( soulness_lite_model_t *model, const void *data,
 		return false;
 	if( header->numtextures < 0 || header->numtextures > MAXSTUDIOSKINS )
 		return false;
+	if( header->numskinref < 0 || header->numskinref > MAXSTUDIOSKINS ||
+		header->numskinfamilies < 0 || header->numskinfamilies > MAXSTUDIOSKINS )
+		return false;
 
 	model->data = (const byte *)data;
 	model->size = (size_t)header->length;
