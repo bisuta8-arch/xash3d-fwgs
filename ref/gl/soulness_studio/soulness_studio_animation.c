@@ -7,6 +7,7 @@
 #include "soulness_studio_animation.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 static float SoulnessStudio_ClampFloat( float value, float minimum, float maximum )
@@ -188,10 +189,11 @@ qboolean SoulnessStudio_AnimationDecodeChannel(
 	if( !studio_data || !animation || !out_value || axis < 0 || axis >= 6 || frame < 0 )
 		return false;
 
-	if( anim_bytes < studio_data || (size_t)( anim_bytes - studio_data ) > data_size )
+	if( (uintptr_t)anim_bytes < (uintptr_t)studio_data ||
+		(uintptr_t)anim_bytes - (uintptr_t)studio_data > data_size )
 		return false;
 
-	anim_offset = (size_t)( anim_bytes - studio_data );
+	anim_offset = (size_t)((uintptr_t)anim_bytes - (uintptr_t)studio_data );
 	if( data_size - anim_offset < sizeof( *animation ))
 		return false;
 
