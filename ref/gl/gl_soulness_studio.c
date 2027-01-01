@@ -46,7 +46,8 @@ static void GL_SoulnessReleaseMaterialTexture( int texnum )
 void GL_SoulnessStudioLoadMaterial( int base_texture, const char *modelname, const char *texturename )
 {
 	char path[256];
-	const char *suffixes[3] = { "_normal.tga", "_envmap.tga", "_fabric.tga" };
+	const char *dds_suffixes[3] = { "_normal.dds", "_envmap.dds", "_fabric.dds" };
+	const char *tga_suffixes[3] = { "_normal.tga", "_envmap.tga", "_fabric.tga" };
 	int *slots[3];
 	int i;
 
@@ -64,9 +65,15 @@ void GL_SoulnessStudioLoadMaterial( int base_texture, const char *modelname, con
 			GL_SoulnessReleaseMaterialTexture( *slots[i] );
 			*slots[i] = 0;
 		}
+		// Prefer DDS maps in textures/models/<model>/ regardless of host_allow_materials.
 		if( !R_SearchForTextureReplacement( path, sizeof( path ), modelname,
-			"materials/%s/%s%s", modelname, texturename, suffixes[i] ))
-			continue;
+			"textures/%s/%s%s", modelname, texturename, dds_suffixes[i] ))
+		{
+			// Preserve the previous TGA material-map location as a fallback.
+			if( !R_SearchForTextureReplacement( path, sizeof( path ), modelname,
+				"materials/%s/%s%s", modelname, texturename, tga_suffixes[i] ))
+				continue;
+		}
 		*slots[i] = GL_LoadTexture( path, NULL, 0, 0 );
 		if( *slots[i] > 0 && *slots[i] < MAX_TEXTURES && gl_soulness_material_refs[*slots[i]] < 65535 )
 			gl_soulness_material_refs[*slots[i]]++;
