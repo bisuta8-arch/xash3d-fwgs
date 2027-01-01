@@ -10,6 +10,36 @@
 #include <math.h>
 #include <string.h>
 
+
+static qboolean SoulnessLitePlayerAnim_SequenceMatchesIndex(
+	const soulness_lite_model_t *model, const mstudioseqdesc_t *sequence,
+	int sequence_index )
+{
+	uintptr_t base, address;
+	size_t table_size, offset;
+
+	if( !model || !model->header || !model->data || !sequence ||
+		sequence_index < 0 || model->header->numseq <= 0 ||
+		sequence_index >= model->header->numseq ||
+		model->header->seqindex < 0 )
+		return false;
+
+	table_size = (size_t)model->header->numseq * sizeof( mstudioseqdesc_t );
+	if( (size_t)model->header->seqindex > model->size ||
+		table_size > model->size - (size_t)model->header->seqindex )
+		return false;
+
+	base = (uintptr_t)( model->data + model->header->seqindex );
+	address = (uintptr_t)sequence;
+	if( address < base )
+		return false;
+	offset = (size_t)( address - base );
+	if( offset >= table_size || offset % sizeof( mstudioseqdesc_t ) != 0 )
+		return false;
+
+	return offset / sizeof( mstudioseqdesc_t ) == (size_t)sequence_index;
+}
+
 void SoulnessLitePlayerAnim_Reset( soulness_lite_player_anim_state_t *state )
 {
 	if( state )
@@ -71,7 +101,8 @@ qboolean SoulnessLitePlayerAnim_Evaluate(
 		!isfinite( input->anim_time ) || !isfinite( input->frame_rate ) )
 		return false;
 
-	if( input->sequence < 0 || input->sequence >= model->header->numseq )
+	if( !SoulnessLitePlayerAnim_SequenceMatchesIndex( model,
+		input->sequence_desc, input->sequence ))
 		return false;
 
 	frame = SoulnessLitePlayerAnim_EstimateFrame( input->sequence_desc,
@@ -85,9 +116,9 @@ qboolean SoulnessLitePlayerAnim_Evaluate(
 	composed_pose = base_pose;
 	if( input->gait_sequence != 0 )
 	{
-		if( input->gait_sequence < 0 ||
-			input->gait_sequence >= model->header->numseq ||
-			!input->gait_desc || !input->gait_anim_data ||
+		if( !SoulnessLitePlayerAnim_SequenceMatchesIndex( model,
+			input->gait_desc, input->gait_sequence ) ||
+			!input->gait_anim_data ||
 			!isfinite( input->gait_frame ))
 			return false;
 
