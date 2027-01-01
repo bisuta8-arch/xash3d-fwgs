@@ -35,6 +35,16 @@ qboolean SoulnessStudio_AnimationDecodeChannel(
 	const mstudioanim_t *animation, int axis, int frame, float fraction,
 	float base_value, float scale, float *out_value );
 
+/* Decode one bone's six GoldSrc channels, apply base values/scales/controllers,
+ * then perform the engine-compatible position lerp and quaternion slerp.
+ * controller_adjustments may be NULL when no controllers are applied.
+ */
+qboolean SoulnessStudio_AnimationDecodeBone(
+	const byte *studio_data, size_t data_size,
+	const mstudiobone_t *bone, const mstudioanim_t *animation,
+	int frame, float fraction, const float *controller_adjustments,
+	soulness_studio_bone_pose_t *out_pose );
+
 /* Blend pose B into pose A; quaternion interpolation uses the shortest arc. */
 qboolean SoulnessStudio_AnimationBlendPoses(
 	int num_bones,

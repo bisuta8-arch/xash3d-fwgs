@@ -168,7 +168,7 @@ static qboolean SoulnessStudio_AnimationReadRunValue(
 
 	valid = data[run_offset];
 	total = data[run_offset + 1];
-	if( !total || !valid || valid > total || sample_index < 0 || sample_index >= valid )
+	if( !total || !valid || sample_index < 0 || sample_index >= valid )
 		return false;
 
 	sample_offset = run_offset + 2 + (size_t)sample_index * sizeof( int16_t );
@@ -216,8 +216,12 @@ qboolean SoulnessStudio_AnimationDecodeChannel(
 		valid = studio_data[run_offset];
 		total = studio_data[run_offset + 1];
 
-		if( !valid || !total || valid > total )
+		if( !valid || !total )
 			return false;
+
+		/* GoldSrc treats malformed/short runs (total < valid) as frame zero. */
+		if( total < valid )
+			remaining = 0;
 
 		if( remaining < total )
 			break;
@@ -275,6 +279,50 @@ qboolean SoulnessStudio_AnimationDecodeChannel(
 	fraction = SoulnessStudio_ClampFloat( fraction, 0.0f, 1.0f );
 	*out_value = base_value + ( (float)first +
 		( (float)second - (float)first ) * fraction ) * scale;
+	return true;
+}
+
+
+qboolean SoulnessStudio_AnimationDecodeBone(
+	const byte *studio_data, size_t data_size,
+	const mstudiobone_t *bone, const mstudioanim_t *animation,
+	int frame, float fraction, const float *controller_adjustments,
+	soulness_studio_bone_pose_t *out_pose )
+{
+	float angles[3];
+	float channels[6];
+	vec3_t euler;
+	int i;
+
+	if( !studio_data || !bone || !animation || !out_pose || frame < 0 )
+		return false;
+
+	for( i = 0; i < 6; i++ )
+	{
+		float adjustment = 0.0f;
+		int controller = bone->bonecontroller[i];
+
+		if( controller >= 0 && controller < MAXSTUDIOCONTROLLERS &&
+			controller_adjustments != NULL )
+			adjustment = controller_adjustments[controller];
+
+		if( !SoulnessStudio_AnimationDecodeChannel(
+			studio_data, data_size, animation, i, frame, fraction,
+			bone->value[i] + adjustment, bone->scale[i], &channels[i] ))
+			return false;
+	}
+
+	out_pose->position[0] = channels[0];
+	out_pose->position[1] = channels[1];
+	out_pose->position[2] = channels[2];
+
+	euler[0] = channels[3];
+	euler[1] = channels[4];
+	euler[2] = channels[5];
+
+	/* Studio MDL rotations are stored in radians, not degrees. */
+	AngleQuaternion( euler, out_pose->quaternion, true );
+
 	return true;
 }
 
