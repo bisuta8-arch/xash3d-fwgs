@@ -19,7 +19,9 @@ typedef struct soulness_studio_vertex_s
 /*
  * Expand one GoldSrc mesh's triangle commands into non-indexed triangles.
  * The caller selects the bodypart submodel and resolved skin texture.
- * bone_matrices contains model-space 3x4 transforms for header->numbones.
+ * half_float_uv must be true when the resolved mesh texture has
+ * STUDIO_NF_UV_COORDS set. bone_matrices contains model-space 3x4 transforms
+ * for header->numbones.
  *
  * Returns false for malformed/out-of-range MDL data, unsupported/missing
  * skinning data, or insufficient output capacity. No renderer globals or
@@ -29,7 +31,7 @@ qboolean SoulnessStudioGeometry_BuildMesh(
 	const byte *studio_data, size_t data_size,
 	const studiohdr_t *header, const mstudiomodel_t *model,
 	int mesh_index, const float bone_matrices[][3][4],
-	int texture_width, int texture_height,
+	int texture_width, int texture_height, qboolean half_float_uv,
 	soulness_studio_vertex_t *output, size_t output_capacity,
 	size_t *output_count );
 
