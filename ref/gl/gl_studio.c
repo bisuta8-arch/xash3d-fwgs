@@ -2009,9 +2009,24 @@ static void R_StudioSubmitMesh( short *ptricmds, vec3_t *pstudionorms, float s, 
 	else
 	{
 #if XASH_GL4ES
-		/* Soulness owns its arrays and is independent of DrawElements. */
-		if( r_soulness_studio.value && R_StudioTrySoulness( ptricmds, pstudionorms, s, t ))
+		if( r_soulness_studio.value )
+		{
+			/*
+			 * Soulness never uses the shared DrawElements staging buffers.
+			 * Unsupported special meshes fall back to the immediate studio
+			 * path, not to r_studio_drawelements.
+			 */
+			if( R_StudioTrySoulness( ptricmds, pstudionorms, s, t ))
+				return;
+
+			if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
+				R_StudioDrawChromeMesh( ptricmds, pstudionorms, s, t, shellscale );
+			else if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
+				R_StudioDrawFloatMesh( ptricmds, pstudionorms );
+			else
+				R_StudioDrawNormalMesh( ptricmds, pstudionorms, s, t );
 			return;
+		}
 #endif
 		if( r_studio_drawelements.value && R_StudioCanBuildArrayMesh( ptricmds ))
 		{
