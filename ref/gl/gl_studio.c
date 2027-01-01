@@ -3555,9 +3555,21 @@ static void R_StudioLoadTexture( model_t *mod, studiohdr_t *phdr, mstudiotexture
 		flags |= TF_KEEP_SOURCE; // Paranoia2 texture alpha-tracing
 
 	// NOTE: colormaps must have the palette for properly work. Ignore them
-	if( Mod_AllowMaterials( ) && !FBitSet( ptexture->flags, STUDIO_NF_COLORMAP ))
+	if( !FBitSet( ptexture->flags, STUDIO_NF_COLORMAP ))
 	{
-		if( R_SearchForTextureReplacement( texname, sizeof( texname ), mdlname, "materials/%s/%s.tga", mdlname, name ))
+		// DDS replacements are searched in textures/models/<model>/ even when
+		// host_allow_materials is disabled.
+		if( R_SearchForTextureReplacement( texname, sizeof( texname ), mdlname, "textures/%s/%s.dds", mdlname, name ))
+		{
+			int gl_texturenum = GL_LoadTexture( texname, NULL, 0, flags );
+			R_TextureReplacementReport( mdlname, gl_texturenum, texname );
+			if(( load_external = gl_texturenum != 0 ))
+				ptexture->index = gl_texturenum;
+		}
+
+		// Keep the existing TGA material replacement behavior unchanged.
+		if( !load_external && Mod_AllowMaterials( ) &&
+			R_SearchForTextureReplacement( texname, sizeof( texname ), mdlname, "materials/%s/%s.tga", mdlname, name ))
 		{
 			int gl_texturenum = GL_LoadTexture( texname, NULL, 0, flags );
 			R_TextureReplacementReport( mdlname, gl_texturenum, texname );
