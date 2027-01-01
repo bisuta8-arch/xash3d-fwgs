@@ -101,7 +101,7 @@ qboolean SoulnessStudioShader_Init( void )
  SoulnessStudioShader_ResetInterface();
 
  if( !glConfig.version_string ||
-     !Q_strnicmp( glConfig.version_string, "OpenGL ES", 9 ) ||
+     Q_strnicmp( glConfig.version_string, "OpenGL ES", 9 ) ||
      glConfig.version_major < 3 ||
      ( glConfig.version_major == 3 && glConfig.version_minor < 2 ))
  {
