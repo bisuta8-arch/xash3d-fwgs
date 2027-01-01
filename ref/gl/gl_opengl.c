@@ -2,6 +2,10 @@
 #include "gl_local.h"
 #include "gl_soulness.h"
 #if XASH_GL4ES
+#include "soulness_studio/soulness_studio_shader.h"
+#include "soulness_studio/soulness_studio_shading.h"
+#endif
+#if XASH_GL4ES
 #include "gl4es/include/gl4esinit.h"
 #include "gl4es/include/gl4eshint.h"
 #endif // XASH_GL4ES
@@ -1259,6 +1263,16 @@ static void GL_InitCommands( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_normal );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_shading );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_diffuse );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_specular );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_roughness );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_metalness );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_normal_strength );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_ao_strength );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_envmap_strength );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fresnel );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_emissive );
 #endif
 
 	gEngfuncs.Cvar_RegisterVariable( &gl_extensions );
@@ -1380,6 +1394,9 @@ qboolean R_Init( void )
 	R_CheckVBO();
 	R_InitImages();
 	GL_SoulnessStudioInit();
+#if XASH_GL4ES
+	SoulnessStudioShader_Init();
+#endif
 	R_StudioInit();
 	R_AliasInit();
 	R_ClearDecals();
@@ -1401,6 +1418,9 @@ void R_Shutdown( void )
 	GL_RemoveCommands();
 	GL_FreeRenderTargets();
 	GL_SoulnessStudioShutdown();
+#if XASH_GL4ES
+	SoulnessStudioShader_Shutdown();
+#endif
 	R_ShutdownImages();
 #if !XASH_GLES && !XASH_GL_STATIC
 	GL2_ShimShutdown();
