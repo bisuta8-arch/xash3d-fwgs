@@ -74,6 +74,7 @@ static GLint soulHasDepthUniform = -1;
 static GLint soulBloomUniform = -1;
 static GLint soulSSRUniform = -1;
 static GLint soulSSRIntensityUniform = -1;
+static GLint soulReflectionThicknessUniform = -1;
 static GLint soulSunShaftsUniform = -1;
 static GLint soulGIUniform = -1;
 #if XASH_WIN32 && !XASH_GLES
@@ -172,6 +173,7 @@ static qboolean GL_SoulnessInit( void )
 		"uniform float uBloom;\n"
 		"uniform float uSSR;\n"
 		"uniform float uSSRIntensity;\n"
+		"uniform float uReflectionThickness;\n"
 		"uniform float uSunShafts;\n"
 		"uniform float uGI;\n"
 		"uniform float uGodRays;\n"
@@ -280,7 +282,8 @@ static qboolean GL_SoulnessInit( void )
 		"    if (sampleUV.x > px.x && sampleUV.y > px.y && sampleUV.x < 1.0 - px.x && sampleUV.y < 1.0 - px.y) {\n"
 		"     float sampleDepth = texture(uDepth, sampleUV).r;\n"
 		"     float depthDelta = abs(sampleDepth - depth);\n"
-		"     float candidate = 1.0 - smoothstep(0.0015, 0.035, depthDelta);\n"
+		"     float thickness = clamp(uReflectionThickness, 0.001, 0.08);\n"
+		"     float candidate = 1.0 - smoothstep(max(0.0001, thickness * 0.075), thickness, depthDelta);\n"
 		"     if (candidate > hitConfidence) { hitConfidence = candidate; hitUV = sampleUV; hitDistance = travel; }\n"
 		"    }\n"
 		"   }\n"
@@ -406,6 +409,7 @@ static qboolean GL_SoulnessInit( void )
 	soulBloomUniform = soulGetUniformLocation( soulProgram, "uBloom" );
 	soulSSRUniform = soulGetUniformLocation( soulProgram, "uSSR" );
 	soulSSRIntensityUniform = soulGetUniformLocation( soulProgram, "uSSRIntensity" );
+	soulReflectionThicknessUniform = soulGetUniformLocation( soulProgram, "uReflectionThickness" );
 	soulSunShaftsUniform = soulGetUniformLocation( soulProgram, "uSunShafts" );
 	soulGIUniform = soulGetUniformLocation( soulProgram, "uGI" );
 #if XASH_WIN32 && !XASH_GLES
@@ -664,6 +668,7 @@ void GL_SoulnessApply( void )
 	soulUniform1f( soulBloomUniform, bound( 0.0f, r_soulness_bloom.value, 1.5f ));
 	soulUniform1f( soulSSRUniform, bound( 0.0f, r_soulness_ssr.value, 1.0f ));
 	soulUniform1f( soulSSRIntensityUniform, bound( 0.0f, r_soulness_ssr_intensity.value, 3.0f ));
+	soulUniform1f( soulReflectionThicknessUniform, bound( 0.001f, r_soulness_reflection_thickness.value, 0.08f ));
 	soulUniform1f( soulSunShaftsUniform, bound( 0.0f, r_soulness_sunshafts.value, 1.5f ));
 	soulUniform1f( soulGIUniform, bound( 0.0f, r_soulness_gi.value, 1.5f ));
 #if XASH_WIN32 && !XASH_GLES
@@ -730,6 +735,7 @@ void GL_SoulnessShutdown( void )
 	soulBloomUniform = -1;
 	soulSSRUniform = -1;
 	soulSSRIntensityUniform = -1;
+	soulReflectionThicknessUniform = -1;
 	soulSunShaftsUniform = -1;
 	soulAPIReady = false;
 	soulTriedInit = false;
