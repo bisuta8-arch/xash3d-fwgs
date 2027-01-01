@@ -102,7 +102,8 @@ static void GL_SoulnessStudioEmitVertex( unsigned int output,
 	VectorCopy( source->normal, s_soulness_normals[output] );
 	VectorClear( s_soulness_tangents[output] );
 	VectorClear( s_soulness_bitangents[output] );
-	Vector2Copy( source->texcoord, s_soulness_texcoords[output] );
+	s_soulness_texcoords[output][0] = source->texcoord[0];
+	s_soulness_texcoords[output][1] = source->texcoord[1];
 	memcpy( s_soulness_colors[output], source->color, sizeof( source->color ));
 }
 
