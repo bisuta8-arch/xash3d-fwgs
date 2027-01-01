@@ -283,6 +283,94 @@ qboolean SoulnessStudio_AnimationDecodeChannel(
 }
 
 
+
+/*
+ * Decode procedural GoldSrc bone controllers.
+ *
+ * The wrapping interpolation and mouth controller behavior mirror
+ * R_StudioCalcBoneAdj. Output values are indexed by controller record,
+ * matching mstudiobone_t::bonecontroller[].
+ */
+qboolean SoulnessStudio_AnimationBuildControllerAdjustments(
+	const mstudiobonecontroller_t *controllers, int num_controllers,
+	const byte current[4], const byte previous[4], byte mouth_open,
+	float interpolant, float *out_adjustments )
+{
+	if( num_controllers < 0 || num_controllers > MAXSTUDIOCONTROLLERS ||
+		( num_controllers > 0 && ( !controllers || !out_adjustments )) ||
+		!current || !previous )
+		return false;
+
+	for( int j = 0; j < num_controllers; j++ )
+	{
+		const mstudiobonecontroller_t *controller = &controllers[j];
+		float value = 0.0f;
+		int channel = controller->index;
+		int type = controller->type & STUDIO_TYPES;
+
+		if( channel == STUDIO_MOUTH )
+		{
+			value = (float)mouth_open / 64.0f;
+			if( value < 0.0f ) value = 0.0f;
+			if( value > 1.0f ) value = 1.0f;
+			value = ( 1.0f - value ) * controller->start +
+				value * controller->end;
+		}
+		else if( channel >= 0 && channel < 4 )
+		{
+			if( controller->type & STUDIO_RLOOP )
+			{
+				int difference = (int)current[channel] - (int)previous[channel];
+				if( difference < 0 ) difference = -difference;
+
+				if( difference > 128 )
+				{
+					int a = ( current[channel] + 128 ) % 256;
+					int b = ( previous[channel] + 128 ) % 256;
+					value = (( a * interpolant ) +
+						( b * ( 1.0f - interpolant )) - 128 ) *
+						( 360.0f / 256.0f ) + controller->start;
+				}
+				else
+				{
+					value = (( current[channel] * interpolant ) +
+						( previous[channel] * ( 1.0f - interpolant ))) *
+						( 360.0f / 256.0f ) + controller->start;
+				}
+			}
+			else
+			{
+				value = ( current[channel] * interpolant +
+					previous[channel] * ( 1.0f - interpolant )) / 255.0f;
+				if( value < 0.0f ) value = 0.0f;
+				if( value > 1.0f ) value = 1.0f;
+				value = ( 1.0f - value ) * controller->start +
+					value * controller->end;
+			}
+		}
+
+		switch( type )
+		{
+		case STUDIO_XR:
+		case STUDIO_YR:
+		case STUDIO_ZR:
+			out_adjustments[j] = value * 0.01745329251994329577f;
+			break;
+		case STUDIO_X:
+		case STUDIO_Y:
+		case STUDIO_Z:
+			out_adjustments[j] = value;
+			break;
+		default:
+			out_adjustments[j] = 0.0f;
+			break;
+		}
+	}
+
+	return true;
+}
+
+
 qboolean SoulnessStudio_AnimationDecodeBone(
 	const byte *studio_data, size_t data_size,
 	const mstudiobone_t *bone, const mstudioanim_t *animation,

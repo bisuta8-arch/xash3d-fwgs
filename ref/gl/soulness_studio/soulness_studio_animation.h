@@ -35,6 +35,17 @@ qboolean SoulnessStudio_AnimationDecodeChannel(
 	const mstudioanim_t *animation, int axis, int frame, float fraction,
 	float base_value, float scale, float *out_value );
 
+
+/*
+ * Build controller adjustments exactly as GoldSrc's R_StudioCalcBoneAdj.
+ * current/previous contain the four entity controller channels; output is
+ * indexed by controller record and can be passed to DecodeBone().
+ */
+qboolean SoulnessStudio_AnimationBuildControllerAdjustments(
+	const mstudiobonecontroller_t *controllers, int num_controllers,
+	const byte current[4], const byte previous[4], byte mouth_open,
+	float interpolant, float *out_adjustments );
+
 /* Decode one bone's six GoldSrc channels, apply base values/scales/controllers,
  * then perform the engine-compatible position lerp and quaternion slerp.
  * controller_adjustments may be NULL when no controllers are applied.
