@@ -42,7 +42,7 @@ static void SoulnessStudioDraw_SetAttribute(
 qboolean SoulnessStudioDraw_Init( soulness_studio_draw_t *draw, size_t initial_capacity )
 {
 	if( !draw || !initial_capacity || !SoulnessStudioShader_IsReady() ||
-		glConfig.max_teximage_units < 7 )
+		glConfig.max_teximage_units < 7 || glConfig.max_vertex_attribs < 6 )
 		return false;
 
 	memset( draw, 0, sizeof( *draw ));
