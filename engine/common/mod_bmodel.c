@@ -2642,7 +2642,14 @@ static void Mod_TextureReplacementReport( const char *modelname, const char *tex
 
 static qboolean Mod_SearchForDDSReplacement( char *out, size_t size, const char *modelname, const char *texname, const char *type )
 {
-	const char *subdirs[] = { modelname, "common" };
+	char modeldir[MAX_QPATH];
+	const char *subdirs[2];
+
+	// BSP model names include the .bsp extension; the texture directory does not.
+	Q_strncpy( modeldir, modelname, sizeof( modeldir ));
+	COM_StripExtension( modeldir );
+	subdirs[0] = modeldir;
+	subdirs[1] = "common";
 
 	for( int i = 0; i < ARRAYSIZE( subdirs ); i++ )
 	{
