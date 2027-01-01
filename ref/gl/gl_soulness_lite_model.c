@@ -9,6 +9,8 @@
 #include "gl_local.h"
 #include "gl_soulness_lite_model.h"
 
+#include <math.h>
+
 static qboolean SoulnessLiteModel_RangeValid( const soulness_lite_model_t *model, int offset, size_t count, size_t stride )
 {
 	size_t start;
@@ -255,7 +257,7 @@ qboolean SoulnessLiteModel_SkinMesh( const soulness_lite_model_t *model,
 	size_t i;
 
 	if( !model || !model->header || !submodel || !vertices || !vertex_count ||
-		!bone_matrices || !output || vertex_count > output_capacity )
+		!bone_matrices || !output || vertex_count > output_capacity || vertex_count % 3 != 0 )
 		return false;
 
 	if( model->header->numbones <= 0 || model->header->numbones > MAXSTUDIOBONES ||
