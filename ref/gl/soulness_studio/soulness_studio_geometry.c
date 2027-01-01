@@ -243,10 +243,8 @@ qboolean SoulnessStudioGeometry_BuildMesh(
 {
 	const mstudiomesh_t *meshes;
 	const mstudiomesh_t *mesh;
-	const mstudiotrivert_t *commands;
-	const vec3_t *positions, *normals;
 	size_t command_offset, written = 0;
-	qboolean weighted;
+	qboolean weighted, terminated = false;
 	int triangle_count = 0;
 	size_t guard = 0;
 
@@ -255,7 +253,8 @@ qboolean SoulnessStudioGeometry_BuildMesh(
 	if( !studio_data || !header || !model || !bone_matrices ||
 		!output || !output_count || texture_width <= 0 || texture_height <= 0 )
 		return false;
-	if( !SoulnessStudioGeometry_PointerRange(
+	if( header != (const studiohdr_t *)studio_data ||
+		!SoulnessStudioGeometry_PointerRange(
 		studio_data, data_size, header, sizeof( *header )) ||
 		header->ident != IDSTUDIOHEADER || header->version != STUDIO_VERSION ||
 		header->length <= 0 || (size_t)header->length > data_size )
@@ -304,11 +303,6 @@ qboolean SoulnessStudioGeometry_BuildMesh(
 			return false;
 	}
 
-	positions = (const vec3_t *)( studio_data + model->vertindex );
-	normals = (const vec3_t *)( studio_data + model->normindex );
-	(void)positions;
-	(void)normals;
-	commands = (const mstudiotrivert_t *)( studio_data + mesh->triindex );
 	command_offset = (size_t)mesh->triindex;
 
 	/* First pass validates command boundaries and computes required output. */
@@ -318,20 +312,23 @@ qboolean SoulnessStudioGeometry_BuildMesh(
 		memcpy( &count, studio_data + command_offset, sizeof( count ));
 		command_offset += sizeof( count );
 		if( count == 0 )
+		{
+			terminated = true;
 			break;
+		}
 		if( count == INT16_MIN )
 			return false;
 		{
 			size_t vertices = (size_t)( count < 0 ? -count : count );
 			if( vertices < 3 || vertices > ( data_size - command_offset ) / sizeof( mstudiotrivert_t ))
 				return false;
-			if( vertices - 2 > ( SIZE_MAX - (size_t)triangle_count ) / 1 )
+			if( vertices - 2 > (size_t)( INT_MAX - triangle_count ))
 				return false;
 			triangle_count += (int)( vertices - 2 );
 			command_offset += vertices * sizeof( mstudiotrivert_t );
 		}
 	}
-	if( command_offset > data_size || triangle_count != mesh->numtris ||
+	if( !terminated || command_offset > data_size || triangle_count != mesh->numtris ||
 		(size_t)triangle_count > output_capacity / 3 )
 		return false;
 
