@@ -11,13 +11,13 @@
 /*
  * Sample one GoldSrc animation blend.
  *
- * anim_data must point to the first mstudiоanim_t record for this blend;
+ * anim_data must point to the first mstudioanim_t record for this blend;
  * anim_size is the available byte count from that pointer. Controller
  * adjustments are expressed in radians for rotation channels and model
  * units for translation channels, matching R_StudioCalcBones().
  *
- * This function intentionally does not resolve sequence groups, perform
- * sequence blending, gait, or entity transforms. Those remain caller-owned.
+ * This low-level entry point samples one already-resolved animation blend.
+ * The sequence-level API below handles 1/2/4-way blending separately.
  */
 qboolean SoulnessLiteAnim_BuildBoneMatrices( const soulness_lite_model_t *model,
 	const void *anim_data, size_t anim_size, int numframes, float frame,
