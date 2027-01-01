@@ -127,6 +127,7 @@ typedef struct
 CVAR_DEFINE_AUTO( r_studio_sort_textures, "0", FCVAR_GLCONFIG, "change draw order for additive meshes" );
 CVAR_DEFINE_AUTO( r_studio_drawelements, "1", FCVAR_GLCONFIG, "use glDrawElements for studiomodels" );
 CVAR_DEFINE_AUTO( r_studio_builtin_renderer, "0", 0, "use built-in studio model renderer instead of the one provided by client library (debugging)" );
+CVAR_DEFINE_AUTO( r_lighting_environment, "1", FCVAR_GLCONFIG, "use BSP environment color for Studio Models" );
 static cvar_t			*cl_righthand = NULL;
 
 static r_studio_interface_t	*pStudioDraw;
@@ -1318,7 +1319,10 @@ static void R_StudioSetupLighting( alight_t *plight )
 		if( scale > 1.0f ) VectorNormalize( g_studio.blightvec[i] ); // in case model may be scaled
 	}
 
-	VectorCopy( plight->color, g_studio.lightcolor );
+	if( r_lighting_environment.value )
+		VectorCopy( plight->color, g_studio.lightcolor );
+	else
+		VectorSet( g_studio.lightcolor, 1.0f, 1.0f, 1.0f );
 }
 
 /*
