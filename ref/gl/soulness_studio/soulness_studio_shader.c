@@ -59,6 +59,7 @@ static void SoulnessStudioShader_ResetInterface( void )
  s_shader.program = 0;
  s_shader.modelview = -1;
  s_shader.projection = -1;
+ s_shader.view_to_world = -1;
  s_shader.base_texture = -1;
  s_shader.normal_map = -1;
  s_shader.roughness_map = -1;
@@ -158,6 +159,7 @@ qboolean SoulnessStudioShader_Init( void )
 
  s_shader.modelview = pglGetUniformLocationARB( s_shader.program, "uModelView" );
  s_shader.projection = pglGetUniformLocationARB( s_shader.program, "uProjection" );
+ s_shader.view_to_world = pglGetUniformLocationARB( s_shader.program, "uViewToWorld" );
  s_shader.base_texture = pglGetUniformLocationARB( s_shader.program, "uBaseTexture" );
  s_shader.normal_map = pglGetUniformLocationARB( s_shader.program, "uNormalMap" );
  s_shader.roughness_map = pglGetUniformLocationARB( s_shader.program, "uRoughnessMap" );
@@ -250,6 +252,7 @@ const char soulness_studio_vertex_shader[] =
  "attribute vec4 aColor;\n"
  "uniform mat4 uModelView;\n"
  "uniform mat4 uProjection;\n"
+ "uniform mat3 uViewToWorld;\n"
  "varying vec2 vTexCoord;\n"
  "varying vec4 vColor;\n"
  "varying vec3 vViewPosition;\n"
@@ -330,10 +333,19 @@ const char soulness_studio_fragment_shader[] =
  " vec3 specular = f0 * uLightColor * specTerm;\n"
  " vec3 color = (uAmbientColor * base.rgb + diffuse + specular) * ao;\n"
  " if (uHasEnvMap > 0.5) {\n"
- "  vec3 reflected = reflect(-V, N);\n"
- "  vec3 env = textureCube(uEnvMap, reflected).rgb;\n"
+ "  vec3 reflectedView = reflect(-V, N);\n"
+ "  vec3 reflectedWorld = normalize(uViewToWorld * reflectedView);\n"
+ "  vec3 axisA = normalize(abs(reflectedWorld.y) < 0.9 ? cross(reflectedWorld, vec3(0.0, 1.0, 0.0)) : cross(reflectedWorld, vec3(1.0, 0.0, 0.0)));\n"
+ "  vec3 axisB = normalize(cross(reflectedWorld, axisA));\n"
+ "  float spread = roughness * roughness * 0.30;\n"
+ "  vec3 env = textureCube(uEnvMap, reflectedWorld).rgb * 0.40;\n"
+ "  env += textureCube(uEnvMap, normalize(reflectedWorld + axisA * spread)).rgb * 0.15;\n"
+ "  env += textureCube(uEnvMap, normalize(reflectedWorld - axisA * spread)).rgb * 0.15;\n"
+ "  env += textureCube(uEnvMap, normalize(reflectedWorld + axisB * spread)).rgb * 0.15;\n"
+ "  env += textureCube(uEnvMap, normalize(reflectedWorld - axisB * spread)).rgb * 0.15;\n"
  "  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 5.0) * uSoulnessFresnel;\n"
- "  color += env * f0 * (fresnel + 0.04) * uSoulnessEnvmapStrength;\n"
+ "  vec3 envFresnel = mix(f0, vec3(1.0), clamp(fresnel, 0.0, 1.0));\n"
+ "  color += env * envFresnel * uSoulnessEnvmapStrength;\n"
  " }\n"
  " if (uHasEmissiveMap > 0.5)\n"
  "  color += texture2D(uEmissiveMap, vTexCoord).rgb * uEmissiveColor * uSoulnessEmissive;\n"

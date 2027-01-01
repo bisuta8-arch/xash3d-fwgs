@@ -33,7 +33,8 @@ typedef struct soulness_studio_draw_params_s
 {
 	const float *modelview;
 	const float *projection;
-	soulness_studio_draw_textures_t textures;
+		const float *view_to_world; /* column-major inverse view rotation */
+soulness_studio_draw_textures_t textures;
 	vec3_t light_direction;
 	vec3_t light_color;
 	vec3_t ambient_color;

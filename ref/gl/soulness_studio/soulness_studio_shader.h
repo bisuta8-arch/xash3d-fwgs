@@ -14,6 +14,7 @@ typedef struct soulness_studio_shader_interface_s
  GLhandleARB program;
  GLint modelview;
  GLint projection;
+ GLint view_to_world;
  GLint base_texture;
  GLint normal_map;
  GLint roughness_map;

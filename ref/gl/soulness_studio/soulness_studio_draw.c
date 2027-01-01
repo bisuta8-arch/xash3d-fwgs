@@ -68,7 +68,7 @@ qboolean SoulnessStudioDraw_Draw(
 
 	if( !draw || !draw->vertex_buffer.id || !vertices || !vertex_count ||
 		!params || !params->textures.base ||
-		!params->modelview || !params->projection ||
+		!params->modelview || !params->projection || !params->view_to_world ||
 		vertex_count > (size_t)INT_MAX / sizeof( soulness_studio_vertex_t ) ||
 		vertex_count > (size_t)INT_MAX )
 		return false;
@@ -92,6 +92,8 @@ qboolean SoulnessStudioDraw_Draw(
 		pglUniformMatrix4fvARB( shader->modelview, 1, GL_FALSE, params->modelview );
 	if( shader->projection >= 0 )
 		pglUniformMatrix4fvARB( shader->projection, 1, GL_FALSE, params->projection );
+	if( shader->view_to_world >= 0 )
+		pglUniformMatrix3fvARB( shader->view_to_world, 1, GL_FALSE, params->view_to_world );
 
 	SoulnessStudioDraw_SetUniform3fv( shader->light_direction, params->light_direction );
 	SoulnessStudioDraw_SetUniform3fv( shader->light_color, params->light_color );
