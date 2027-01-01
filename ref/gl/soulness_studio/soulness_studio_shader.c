@@ -1,7 +1,7 @@
 /*
  * soulness_studio_shader.c
  *
- * Standalone GLSL ES 1.00 shader source and program lifecycle. This module
+ * Standalone GLSL ES 3.20 shader source and program lifecycle. This module
  * owns only its program; geometry submission and texture loading belong to
  * the independent Studio backend.
  */
@@ -100,9 +100,13 @@ qboolean SoulnessStudioShader_Init( void )
 
  SoulnessStudioShader_ResetInterface();
 
- if( !GL_Support( GL_SHADER_GLSL100_EXT ))
+ if( !glConfig.version_string ||
+     !Q_strnicmp( glConfig.version_string, "OpenGL ES", 9 ) ||
+     glConfig.version_major < 3 ||
+     ( glConfig.version_major == 3 && glConfig.version_minor < 2 ))
  {
-  gEngfuncs.Con_Printf( "Soulness Studio shader: GLSL ES 1.00 is unavailable\n" );
+  gEngfuncs.Con_Printf( "Soulness Studio shader: OpenGL ES 3.2 context is required (got %s)\n",
+   glConfig.version_string ? glConfig.version_string : "unknown" );
   return false;
  }
 #if !XASH_GL_STATIC
@@ -180,7 +184,7 @@ qboolean SoulnessStudioShader_Init( void )
  SoulnessStudioShading_GetUniforms( (GLuint)s_shader.program, &s_shader.shading );
 
  s_shader_ready = true;
- gEngfuncs.Con_Printf( "Soulness Studio shader: independent GLSL ES 1.00 program linked\n" );
+ gEngfuncs.Con_Printf( "Soulness Studio shader: independent GLSL ES 3.20 program linked\n" );
  return true;
 }
 
@@ -242,21 +246,21 @@ void SoulnessStudioShader_Unbind( void )
 
 #if XASH_GL4ES
 const char soulness_studio_vertex_shader[] =
- "#version 100\n"
+ "#version 320 es\n"
  "precision highp float;\n"
- "attribute vec3 aPosition;\n"
- "attribute vec3 aNormal;\n"
- "attribute vec2 aTexCoord;\n"
- "attribute vec3 aTangent;\n"
- "attribute vec3 aBitangent;\n"
- "attribute vec4 aColor;\n"
+ "in vec3 aPosition;\n"
+ "in vec3 aNormal;\n"
+ "in vec2 aTexCoord;\n"
+ "in vec3 aTangent;\n"
+ "in vec3 aBitangent;\n"
+ "in vec4 aColor;\n"
  "uniform mat4 uModelView;\n"
  "uniform mat4 uProjection;\n"
  "uniform mat3 uViewToWorld;\n"
- "varying vec2 vTexCoord;\n"
- "varying vec4 vColor;\n"
- "varying vec3 vViewPosition;\n"
- "varying mat3 vTBN;\n"
+ "out vec2 vTexCoord;\n"
+ "out vec4 vColor;\n"
+ "out vec3 vViewPosition;\n"
+ "out mat3 vTBN;\n"
  "void main(void)\n"
  "{\n"
  " vec4 viewPosition = uModelView * vec4(aPosition, 1.0);\n"
@@ -274,8 +278,9 @@ const char soulness_studio_vertex_shader[] =
  "}\n";
 
 const char soulness_studio_fragment_shader[] =
- "#version 100\n"
+ "#version 320 es\n"
  "precision mediump float;\n"
+ "layout(location = 0) out vec4 fragColor;\n"
  "uniform sampler2D uBaseTexture;\n"
  "uniform sampler2D uNormalMap;\n"
  "uniform sampler2D uRoughnessMap;\n"
@@ -303,16 +308,16 @@ const char soulness_studio_fragment_shader[] =
  "uniform float uSoulnessEnvmapStrength;\n"
  "uniform float uSoulnessFresnel;\n"
  "uniform float uSoulnessEmissive;\n"
- "varying vec2 vTexCoord;\n"
- "varying vec4 vColor;\n"
- "varying vec3 vViewPosition;\n"
- "varying mat3 vTBN;\n"
+ "in vec2 vTexCoord;\n"
+ "in vec4 vColor;\n"
+ "in vec3 vViewPosition;\n"
+ "in mat3 vTBN;\n"
  "void main(void)\n"
  "{\n"
- " vec4 base = texture2D(uBaseTexture, vTexCoord) * vColor;\n"
+ " vec4 base = texture(uBaseTexture, vTexCoord) * vColor;\n"
  " vec3 N = normalize(vTBN[2]);\n"
  " if (uHasNormalMap > 0.5) {\n"
- "  vec3 mapN = texture2D(uNormalMap, vTexCoord).xyz * 2.0 - 1.0;\n"
+ "  vec3 mapN = texture(uNormalMap, vTexCoord).xyz * 2.0 - 1.0;\n"
  "  mapN.xy *= uSoulnessNormalStrength;\n"
  "  N = normalize(vTBN * normalize(mapN));\n"
  " }\n"
@@ -320,9 +325,9 @@ const char soulness_studio_fragment_shader[] =
  " vec3 V = normalize(-vViewPosition);\n"
  " vec3 H = normalize(L + V);\n"
  " float ndotl = max(dot(N, L), 0.0);\n"
- " float roughSample = uHasRoughnessMap > 0.5 ? texture2D(uRoughnessMap, vTexCoord).r : 0.5;\n"
- " float metalSample = uHasMetalnessMap > 0.5 ? texture2D(uMetalnessMap, vTexCoord).r : 0.0;\n"
- " float aoSample = uHasAOMap > 0.5 ? texture2D(uAOMap, vTexCoord).r : 1.0;\n"
+ " float roughSample = uHasRoughnessMap > 0.5 ? texture(uRoughnessMap, vTexCoord).r : 0.5;\n"
+ " float metalSample = uHasMetalnessMap > 0.5 ? texture(uMetalnessMap, vTexCoord).r : 0.0;\n"
+ " float aoSample = uHasAOMap > 0.5 ? texture(uAOMap, vTexCoord).r : 1.0;\n"
  " float roughness = clamp(roughSample * uSoulnessRoughness, 0.04, 1.0);\n"
  " float metalness = clamp(metalSample * uSoulnessMetalness, 0.0, 1.0);\n"
  " float ao = mix(1.0, aoSample, clamp(uSoulnessAOStrength, 0.0, 1.0));\n"
@@ -338,18 +343,18 @@ const char soulness_studio_fragment_shader[] =
  "  vec3 axisA = normalize(abs(reflectedWorld.y) < 0.9 ? cross(reflectedWorld, vec3(0.0, 1.0, 0.0)) : cross(reflectedWorld, vec3(1.0, 0.0, 0.0)));\n"
  "  vec3 axisB = normalize(cross(reflectedWorld, axisA));\n"
  "  float spread = roughness * roughness * 0.30;\n"
- "  vec3 env = textureCube(uEnvMap, reflectedWorld).rgb * 0.40;\n"
- "  env += textureCube(uEnvMap, normalize(reflectedWorld + axisA * spread)).rgb * 0.15;\n"
- "  env += textureCube(uEnvMap, normalize(reflectedWorld - axisA * spread)).rgb * 0.15;\n"
- "  env += textureCube(uEnvMap, normalize(reflectedWorld + axisB * spread)).rgb * 0.15;\n"
- "  env += textureCube(uEnvMap, normalize(reflectedWorld - axisB * spread)).rgb * 0.15;\n"
+ "  vec3 env = texture(uEnvMap, reflectedWorld).rgb * 0.40;\n"
+ "  env += texture(uEnvMap, normalize(reflectedWorld + axisA * spread)).rgb * 0.15;\n"
+ "  env += texture(uEnvMap, normalize(reflectedWorld - axisA * spread)).rgb * 0.15;\n"
+ "  env += texture(uEnvMap, normalize(reflectedWorld + axisB * spread)).rgb * 0.15;\n"
+ "  env += texture(uEnvMap, normalize(reflectedWorld - axisB * spread)).rgb * 0.15;\n"
  "  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 5.0) * uSoulnessFresnel;\n"
  "  vec3 envFresnel = mix(f0, vec3(1.0), clamp(fresnel, 0.0, 1.0));\n"
  "  color += env * envFresnel * uSoulnessEnvmapStrength;\n"
  " }\n"
  " if (uHasEmissiveMap > 0.5)\n"
- "  color += texture2D(uEmissiveMap, vTexCoord).rgb * uEmissiveColor * uSoulnessEmissive;\n"
+ "  color += texture(uEmissiveMap, vTexCoord).rgb * uEmissiveColor * uSoulnessEmissive;\n"
  " if (uSoulnessShadingEnabled < 0.5) color = base.rgb;\n"
- " gl_FragColor = vec4(color, base.a);\n"
+ " fragColor = vec4(color, base.a);\n"
  "}\n";
 #endif
