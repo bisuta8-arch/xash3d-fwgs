@@ -17,6 +17,8 @@ static qboolean SoulnessLiteModel_RangeValid( const soulness_lite_model_t *model
 		return false;
 
 	start = (size_t)offset;
+	if( count && start < sizeof( studiohdr_t ) )
+		return false;
 	if( start > model->size )
 		return false;
 	if( count > ( model->size - start ) / stride )
