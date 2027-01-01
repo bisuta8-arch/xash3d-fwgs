@@ -270,7 +270,8 @@ qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
 
 	if( !model || !model->header || !sequence || !anim_data ||
 		!controller_values || !blend_values || !bone_matrices ||
-		!isfinite( frame ) )
+		!isfinite( frame ) || model->header->numseq <= 0 ||
+		model->header->numseq > MAXSTUDIOSEQUENCES )
 		return false;
 
 	numbones = model->header->numbones;
@@ -288,7 +289,7 @@ qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
 		(uintptr_t)sequence - (uintptr_t)( model->data + model->header->seqindex ) >
 			(size_t)model->header->numseq * sizeof( mstudioseqdesc_t ) - sizeof( mstudioseqdesc_t ) ||
 		((uintptr_t)sequence - (uintptr_t)( model->data + model->header->seqindex )) %
-			sizeof( mstudioseqdesc_t ) != 0 )
+			sizeof( mstudioseqdesc_t ) != 0 ))
 		return false;
 
 	if( !SoulnessLiteAnim_RangeValid( model, model->header->boneindex,
