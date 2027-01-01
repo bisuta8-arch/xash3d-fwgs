@@ -50,11 +50,11 @@ static qboolean SoulnessLiteAnim_ValidateChannel( const mstudioanim_t *animation
 
 		valid = ((const mstudioanimvalue_t *)((const byte *)animation + offset))->num.valid;
 		total = ((const mstudioanimvalue_t *)((const byte *)animation + offset))->num.total;
-		if( total == 0 || valid > total )
+		if( total == 0 || valid == 0 || valid > total )
 			return false;
 
 		/* Header + valid samples + GoldSrc look-ahead sample. */
-		required = sizeof( mstudioanimvalue_t ) + ((size_t)valid + 1) * sizeof( int16_t );
+		required = sizeof( mstudioanimvalue_t ) + ((size_t)valid + 2) * sizeof( int16_t );
 		if( required > animation_size - offset )
 			return false;
 
