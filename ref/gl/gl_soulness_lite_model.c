@@ -238,3 +238,106 @@ qboolean SoulnessLiteModel_DecodeMesh( const soulness_lite_model_t *model, const
 	return SoulnessLiteModel_DecodeCommands( model, submodel, mesh, texture_width, texture_height,
 		use_uv, output, output_capacity, output_count );
 }
+
+
+/*
+ * CPU skinning stage. GoldSrc v10 stores one byte-sized bone index per
+ * source vertex and normal. The pose is deliberately supplied by the caller
+ * so this module has no dependency on g_studio or the legacy renderer.
+ */
+qboolean SoulnessLiteModel_SkinMesh( const soulness_lite_model_t *model,
+	const mstudiomodel_t *submodel, const soulness_lite_vertex_ref_t *vertices,
+	size_t vertex_count, const float (*bone_matrices)[3][4], size_t bone_count,
+	soulness_lite_skinned_vertex_t *output, size_t output_capacity )
+{
+	const vec3_t *source_positions, *source_normals;
+	const byte *vertex_bones, *normal_bones;
+	size_t i;
+
+	if( !model || !model->header || !submodel || !vertices || !vertex_count ||
+		!bone_matrices || !output || vertex_count > output_capacity )
+		return false;
+
+	if( model->header->numbones <= 0 || model->header->numbones > MAXSTUDIOBONES ||
+		bone_count < (size_t)model->header->numbones )
+		return false;
+
+	/* Do not silently mis-skin models that use the extended weighted format. */
+	if( ( (uint32_t)model->header->flags & STUDIO_HAS_BONEWEIGHTS ) != 0 )
+		return false;
+
+	if( submodel->numverts < 0 || submodel->numverts > MAXSTUDIOVERTS ||
+		submodel->numnorms < 0 || submodel->numnorms > MAXSTUDIOVERTS )
+		return false;
+
+	if( !SoulnessLiteModel_RangeValid( model, submodel->vertindex,
+		submodel->numverts, sizeof( vec3_t ) ) ||
+		!SoulnessLiteModel_RangeValid( model, submodel->normindex,
+		submodel->numnorms, sizeof( vec3_t ) ) ||
+		!SoulnessLiteModel_RangeValid( model, submodel->vertinfoindex,
+		submodel->numverts, sizeof( byte ) ) ||
+		!SoulnessLiteModel_RangeValid( model, submodel->norminfoindex,
+		submodel->numnorms, sizeof( byte ) ) )
+		return false;
+
+	source_positions = (const vec3_t *)( model->data + submodel->vertindex );
+	source_normals = (const vec3_t *)( model->data + submodel->normindex );
+	vertex_bones = model->data + submodel->vertinfoindex;
+	normal_bones = model->data + submodel->norminfoindex;
+
+	for( i = 0; i < vertex_count; i++ )
+	{
+		const soulness_lite_vertex_ref_t *ref = &vertices[i];
+		soulness_lite_skinned_vertex_t *dst = &output[i];
+		const float (*matrix)[4];
+		const vec3_t *position, *normal;
+		byte vertex_bone, normal_bone;
+		float nx, ny, nz, length;
+
+		if( ref->vertex_index >= submodel->numverts ||
+			ref->normal_index >= submodel->numnorms )
+			return false;
+
+		vertex_bone = vertex_bones[ref->vertex_index];
+		normal_bone = normal_bones[ref->normal_index];
+		if( vertex_bone >= model->header->numbones ||
+			normal_bone >= model->header->numbones )
+			return false;
+
+		position = &source_positions[ref->vertex_index];
+		normal = &source_normals[ref->normal_index];
+		matrix = bone_matrices[vertex_bone];
+
+		dst->position[0] = matrix[0][0] * (*position)[0] + matrix[0][1] * (*position)[1] + matrix[0][2] * (*position)[2] + matrix[0][3];
+		dst->position[1] = matrix[1][0] * (*position)[0] + matrix[1][1] * (*position)[1] + matrix[1][2] * (*position)[2] + matrix[1][3];
+		dst->position[2] = matrix[2][0] * (*position)[0] + matrix[2][1] * (*position)[1] + matrix[2][2] * (*position)[2] + matrix[2][3];
+
+		/* Normals use the rotation part of their own bone transform. */
+		matrix = bone_matrices[normal_bone];
+		nx = matrix[0][0] * (*normal)[0] + matrix[0][1] * (*normal)[1] + matrix[0][2] * (*normal)[2];
+		ny = matrix[1][0] * (*normal)[0] + matrix[1][1] * (*normal)[1] + matrix[1][2] * (*normal)[2];
+		nz = matrix[2][0] * (*normal)[0] + matrix[2][1] * (*normal)[1] + matrix[2][2] * (*normal)[2];
+
+		length = nx * nx + ny * ny + nz * nz;
+		if( length > 1.0e-20f )
+		{
+			float inverse_length = 1.0f / sqrtf( length );
+			nx *= inverse_length;
+			ny *= inverse_length;
+			nz *= inverse_length;
+		}
+		else
+		{
+			nx = ny = 0.0f;
+			nz = 1.0f;
+		}
+
+		dst->normal[0] = nx;
+		dst->normal[1] = ny;
+		dst->normal[2] = nz;
+		dst->texcoord[0] = ref->texcoord[0];
+		dst->texcoord[1] = ref->texcoord[1];
+	}
+
+	return true;
+}
