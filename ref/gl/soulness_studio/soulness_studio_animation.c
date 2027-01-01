@@ -289,9 +289,9 @@ qboolean SoulnessStudio_AnimationDecodeBone(
 	int frame, float fraction, const float *controller_adjustments,
 	soulness_studio_bone_pose_t *out_pose )
 {
-	float angles[3];
-	float channels[6];
-	vec3_t euler;
+	float first[6], second[6];
+	vec3_t first_angles, second_angles;
+	vec4_t first_quaternion, second_quaternion;
 	int i;
 
 	if( !studio_data || !bone || !animation || !out_pose || frame < 0 )
@@ -306,22 +306,33 @@ qboolean SoulnessStudio_AnimationDecodeBone(
 			controller_adjustments != NULL )
 			adjustment = controller_adjustments[controller];
 
+		/* Decode both samples independently. GoldSrc interpolates Euler
+		 * rotations by converting each endpoint to a quaternion first.
+		 */
 		if( !SoulnessStudio_AnimationDecodeChannel(
-			studio_data, data_size, animation, i, frame, fraction,
-			bone->value[i] + adjustment, bone->scale[i], &channels[i] ))
+			studio_data, data_size, animation, i, frame, 0.0f,
+			bone->value[i] + adjustment, bone->scale[i], &first[i] ) ||
+			!SoulnessStudio_AnimationDecodeChannel(
+			studio_data, data_size, animation, i, frame, 1.0f,
+			bone->value[i] + adjustment, bone->scale[i], &second[i] ))
 			return false;
 	}
 
-	out_pose->position[0] = channels[0];
-	out_pose->position[1] = channels[1];
-	out_pose->position[2] = channels[2];
+	for( i = 0; i < 3; i++ )
+		out_pose->position[i] = first[i] + ( second[i] - first[i] ) * fraction;
 
-	euler[0] = channels[3];
-	euler[1] = channels[4];
-	euler[2] = channels[5];
+	first_angles[0] = first[3];
+	first_angles[1] = first[4];
+	first_angles[2] = first[5];
+	second_angles[0] = second[3];
+	second_angles[1] = second[4];
+	second_angles[2] = second[5];
 
-	/* Studio MDL rotations are stored in radians, not degrees. */
-	AngleQuaternion( euler, out_pose->quaternion, true );
+	/* Studio MDL rotations are stored in radians. */
+	AngleQuaternion( first_angles, first_quaternion, true );
+	AngleQuaternion( second_angles, second_quaternion, true );
+	SoulnessStudio_QuaternionSlerp(
+		first_quaternion, second_quaternion, fraction, out_pose->quaternion );
 
 	return true;
 }
