@@ -288,6 +288,7 @@ const char soulness_studio_fragment_shader[] =
  "uniform sampler2D uAOMap;\n"
  "uniform sampler2D uEmissiveMap;\n"
  "uniform samplerCube uEnvMap;\n"
+ "uniform mat3 uViewToWorld;\n"
  "uniform float uHasNormalMap;\n"
  "uniform float uHasRoughnessMap;\n"
  "uniform float uHasMetalnessMap;\n"
