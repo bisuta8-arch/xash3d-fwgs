@@ -20,7 +20,6 @@ typedef struct soulness_studio_source_vertex_s
 	vec3_t normal;
 	vec2_t texcoord;
 	byte color[4];
-	short command[4];
 } soulness_studio_source_vertex_t;
 
 static soulness_studio_source_vertex_t s_soulness_command[MAXSTUDIOVERTS];
@@ -137,7 +136,6 @@ qboolean GL_SoulnessStudioDrawMesh( int base_texture, short *commands,
 			VectorCopy( normals[commands[1]], v->normal );
 			v->texcoord[0] = commands[2] * s;
 			v->texcoord[1] = commands[3] * t;
-			memcpy( v->command, commands, sizeof( v->command ));
 			color_callback( commands, source_normals, v->color );
 		}
 
