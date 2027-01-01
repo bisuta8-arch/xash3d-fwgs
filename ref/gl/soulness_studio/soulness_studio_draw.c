@@ -9,6 +9,8 @@
 #include "soulness_studio_draw.h"
 #include "soulness_studio_shader.h"
 
+#include <limits.h>
+
 #if XASH_GL4ES
 
 static void SoulnessStudioDraw_BindTexture( int unit, GLenum target, GLuint texture )
@@ -39,7 +41,8 @@ static void SoulnessStudioDraw_SetAttribute(
 
 qboolean SoulnessStudioDraw_Init( soulness_studio_draw_t *draw, size_t initial_capacity )
 {
-	if( !draw || !initial_capacity || !SoulnessStudioShader_IsReady() )
+	if( !draw || !initial_capacity || !SoulnessStudioShader_IsReady() ||
+		glConfig.max_teximage_units < 7 )
 		return false;
 
 	memset( draw, 0, sizeof( *draw ));
@@ -64,7 +67,8 @@ qboolean SoulnessStudioDraw_Draw(
 	GLsizei stride = (GLsizei)sizeof( soulness_studio_vertex_t );
 
 	if( !draw || !draw->vertex_buffer.id || !vertices || !vertex_count ||
-		!params || !params->modelview || !params->projection ||
+		!params || !params->textures.base ||
+		!params->modelview || !params->projection ||
 		vertex_count > (size_t)INT_MAX / sizeof( soulness_studio_vertex_t ) ||
 		vertex_count > (size_t)INT_MAX )
 		return false;
