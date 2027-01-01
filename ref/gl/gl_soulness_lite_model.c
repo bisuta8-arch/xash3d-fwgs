@@ -369,8 +369,8 @@ qboolean SoulnessLiteModel_BuildBodyGeometry(
 	if( !model || !model->header || !bone_matrices ||
 		!scratch_vertices || !output_vertices || !output_meshes ||
 		!output_vertex_count || !output_mesh_count ||
-		model->header->numskinref <= 0 ||
-		model->header->numskinfamilies <= 0 ||
+		model->header->numskinref <= 0 || model->header->numskinref > MAXSTUDIOSKINS ||
+		model->header->numskinfamilies <= 0 || model->header->numskinfamilies > MAXSTUDIOSKINS ||
 		model->header->numtextures <= 0 ||
 		skin < 0 || skin >= model->header->numskinfamilies ||
 		model->header->skinindex < 0 || model->header->textureindex < 0 )
@@ -424,6 +424,8 @@ qboolean SoulnessLiteModel_BuildBodyGeometry(
 			if( !SoulnessLiteModel_DecodeMesh( model, submodel, mesh,
 				texture->width, texture->height, use_uv, NULL, 0, &mesh_vertices ))
 				return false;
+			if( mesh_vertices == 0 )
+				continue;
 
 			if( mesh_vertices > SIZE_MAX - required_vertices ||
 				required_meshes == SIZE_MAX )
@@ -461,10 +463,13 @@ qboolean SoulnessLiteModel_BuildBodyGeometry(
 
 				if( !SoulnessLiteModel_DecodeMesh( model, submodel, mesh,
 					texture->width, texture->height, use_uv, scratch_vertices,
-					scratch_capacity, &mesh_vertices ) ||
-					!SoulnessLiteModel_SkinMesh( model, submodel, scratch_vertices,
-						mesh_vertices, bone_matrices, bone_count,
-						output_vertices + vertex_cursor, output_capacity - vertex_cursor ))
+					scratch_capacity, &mesh_vertices ))
+					return false;
+				if( mesh_vertices == 0 )
+					continue;
+				if( !SoulnessLiteModel_SkinMesh( model, submodel, scratch_vertices,
+					mesh_vertices, bone_matrices, bone_count,
+					output_vertices + vertex_cursor, output_capacity - vertex_cursor ))
 					return false;
 
 				output_meshes[mesh_cursor].first_vertex = vertex_cursor;
