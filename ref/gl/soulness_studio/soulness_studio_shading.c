@@ -1,8 +1,8 @@
 /*
  * soulness_studio_shading.c
  *
- * Runtime shading controls for the independent Soulness Studio renderer.
- * No legacy Studio renderer globals or callbacks are used here.
+ * Runtime shading controls and uniform upload helpers for the independent
+ * Soulness Studio renderer. No legacy Studio renderer globals or callbacks.
  */
 #include "soulness_studio_shading.h"
 
@@ -25,6 +25,51 @@ static float SoulnessStudioShading_Clamp( float value, float minimum, float maxi
 	if( value > maximum )
 		return maximum;
 	return value;
+}
+
+void SoulnessStudioShading_GetUniforms( GLuint program, soulness_studio_shading_uniforms_t *uniforms )
+{
+	if( !uniforms )
+		return;
+
+	uniforms->enabled = pglGetUniformLocationARB( program, "uSoulnessShadingEnabled" );
+	uniforms->diffuse = pglGetUniformLocationARB( program, "uSoulnessDiffuse" );
+	uniforms->specular = pglGetUniformLocationARB( program, "uSoulnessSpecular" );
+	uniforms->roughness = pglGetUniformLocationARB( program, "uSoulnessRoughness" );
+	uniforms->metalness = pglGetUniformLocationARB( program, "uSoulnessMetalness" );
+	uniforms->normal_strength = pglGetUniformLocationARB( program, "uSoulnessNormalStrength" );
+	uniforms->ao_strength = pglGetUniformLocationARB( program, "uSoulnessAOStrength" );
+	uniforms->envmap_strength = pglGetUniformLocationARB( program, "uSoulnessEnvmapStrength" );
+	uniforms->fresnel = pglGetUniformLocationARB( program, "uSoulnessFresnel" );
+	uniforms->emissive = pglGetUniformLocationARB( program, "uSoulnessEmissive" );
+}
+
+void SoulnessStudioShading_UploadUniforms( const soulness_studio_shading_uniforms_t *uniforms,
+	const soulness_studio_shading_params_t *params )
+{
+	if( !uniforms || !params )
+		return;
+
+	if( uniforms->enabled >= 0 )
+		pglUniform1fARB( uniforms->enabled, params->enabled ? 1.0f : 0.0f );
+	if( uniforms->diffuse >= 0 )
+		pglUniform1fARB( uniforms->diffuse, params->diffuse );
+	if( uniforms->specular >= 0 )
+		pglUniform1fARB( uniforms->specular, params->specular );
+	if( uniforms->roughness >= 0 )
+		pglUniform1fARB( uniforms->roughness, params->roughness );
+	if( uniforms->metalness >= 0 )
+		pglUniform1fARB( uniforms->metalness, params->metalness );
+	if( uniforms->normal_strength >= 0 )
+		pglUniform1fARB( uniforms->normal_strength, params->normal_strength );
+	if( uniforms->ao_strength >= 0 )
+		pglUniform1fARB( uniforms->ao_strength, params->ao_strength );
+	if( uniforms->envmap_strength >= 0 )
+		pglUniform1fARB( uniforms->envmap_strength, params->envmap_strength );
+	if( uniforms->fresnel >= 0 )
+		pglUniform1fARB( uniforms->fresnel, params->fresnel );
+	if( uniforms->emissive >= 0 )
+		pglUniform1fARB( uniforms->emissive, params->emissive );
 }
 #endif
 

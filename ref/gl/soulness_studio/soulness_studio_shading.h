@@ -23,6 +23,30 @@ typedef struct soulness_studio_shading_params_s
 	float emissive;
 } soulness_studio_shading_params_t;
 
+#if XASH_GL4ES
+typedef struct soulness_studio_shading_uniforms_s
+{
+	GLint enabled;
+	GLint diffuse;
+	GLint specular;
+	GLint roughness;
+	GLint metalness;
+	GLint normal_strength;
+	GLint ao_strength;
+	GLint envmap_strength;
+	GLint fresnel;
+	GLint emissive;
+} soulness_studio_shading_uniforms_t;
+
+/*
+ * Resolve the Soulness-specific uniform names in the independent program.
+ * The caller must bind that program before calling UploadUniforms().
+ */
+void SoulnessStudioShading_GetUniforms( GLuint program, soulness_studio_shading_uniforms_t *uniforms );
+void SoulnessStudioShading_UploadUniforms( const soulness_studio_shading_uniforms_t *uniforms,
+	const soulness_studio_shading_params_t *params );
+#endif
+
 /* Read and sanitize the current console settings for one model draw. */
 void SoulnessStudioShading_GetParams( soulness_studio_shading_params_t *params );
 
