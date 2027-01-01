@@ -153,6 +153,8 @@ static void CL_DuplicateTexture( cl_entity_t *entity, model_t *model, mstudiotex
 
 	raw = CL_CreateRawTextureFromPixels( tx, &size, topcolor, bottomcolor );
 	ptexture->index = ref.dllFuncs.GL_LoadTexture( texname, raw, size, TF_FORCE_COLOR ); // do copy
+	if( ptexture->index > 0 && ref.dllFuncs.GL_SoulnessCopyStudioMaterial )
+		ref.dllFuncs.GL_SoulnessCopyStudioMaterial( index, ptexture->index );
 
 	// restore original palette
 	memcpy( pal, paletteBackup, 768 );
@@ -267,7 +269,11 @@ static void CL_FreeRemapInfo( remap_info_t *info )
 		for( int i = 0; i < info->numtextures; i++ )
 		{
 			if( FBitSet( info->ptexture[i].flags, STUDIO_NF_COLORMAP ))
+			{
+				if( ref.dllFuncs.GL_SoulnessFreeStudioMaterial )
+					ref.dllFuncs.GL_SoulnessFreeStudioMaterial( info->ptexture[i].index );
 				ref.dllFuncs.GL_FreeTexture( info->ptexture[i].index );
+			}
 		}
 	}
 	else
