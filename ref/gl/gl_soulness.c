@@ -78,6 +78,32 @@ void GL_SoulnessFreeStudioMaterial( int base_texture )
 	memset( material, 0, sizeof( *material ));
 }
 
+void GL_SoulnessCopyStudioMaterial( int source_texture, int destination_texture )
+{
+	soulness_studio_material_t *source, *destination;
+	int maps[3];
+
+	if( source_texture <= 0 || source_texture >= MAX_TEXTURES ||
+		destination_texture <= 0 || destination_texture >= MAX_TEXTURES ||
+		source_texture == destination_texture )
+		return;
+
+	source = &gl_soulness_studio_materials[source_texture];
+	destination = &gl_soulness_studio_materials[destination_texture];
+	GL_SoulnessFreeStudioMaterial( destination_texture );
+	*destination = *source;
+
+	maps[0] = destination->normal;
+	maps[1] = destination->envmap;
+	maps[2] = destination->fabric;
+	for( int i = 0; i < 3; i++ )
+	{
+		int texnum = maps[i];
+		if( texnum > 0 && texnum < MAX_TEXTURES && gl_soulness_material_refs[texnum] < 65535 )
+			gl_soulness_material_refs[texnum]++;
+	}
+}
+
 
 /* GLSL ES 1.00 Studio material shader. Standalone shader files mirror it. */
 static const GLcharARB gl_soulness_vertex_source[] =
@@ -370,6 +396,7 @@ void GL_SoulnessShutdown( void )
 void GL_SoulnessInit( void ) { }
 void GL_SoulnessLoadStudioMaterial( int base_texture, const char *modelname, const char *texturename ) { }
 void GL_SoulnessFreeStudioMaterial( int base_texture ) { }
+void GL_SoulnessCopyStudioMaterial( int source_texture, int destination_texture ) { }
 qboolean GL_SoulnessStudioBegin( int base_texture, const float *p, const float *t, const byte *c, const float *n, const float *a, const float *b, const float *m, const float *o ) { return false; }
 void GL_SoulnessStudioEnd( void ) { }
 void GL_SoulnessShutdown( void ) { }
