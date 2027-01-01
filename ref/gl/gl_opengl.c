@@ -1379,7 +1379,7 @@ qboolean R_Init( void )
 	GL_SetDefaults();
 	R_CheckVBO();
 	R_InitImages();
-	GL_SoulnessInit();
+	GL_SoulnessStudioInit();
 	R_StudioInit();
 	R_AliasInit();
 	R_ClearDecals();
@@ -1400,7 +1400,7 @@ void R_Shutdown( void )
 
 	GL_RemoveCommands();
 	GL_FreeRenderTargets();
-	GL_SoulnessShutdown();
+	GL_SoulnessStudioShutdown();
 	R_ShutdownImages();
 #if !XASH_GLES && !XASH_GL_STATIC
 	GL2_ShimShutdown();
