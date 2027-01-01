@@ -222,19 +222,40 @@ static void SoulnessStudioGeometry_BuildTangent(
 		CrossProduct( a->normal, tangent, bitangent );
 	}
 
-	/* Gram-Schmidt keeps the tangent frame orthogonal after skinning. */
+	/*
+	 * Build a per-vertex orthonormal frame. Preserve UV mirroring by
+	 * deriving handedness before reconstructing B = cross(N, T) * sign.
+	 * This also avoids independently normalizing a nearly parallel
+	 * bitangent, which can produce a non-orthogonal or unstable TBN frame.
+	 */
 	for( int vertex = 0; vertex < 3; vertex++ )
 	{
-		vec3_t projected;
-		float dot = DotProduct( tangent, (&a)[vertex].normal );
-		VectorMA( tangent, -dot, (&a)[vertex].normal, projected );
-		VectorCopy( projected, (&a)[vertex].tangent );
-		SoulnessStudioGeometry_Normalize( (&a)[vertex].tangent );
+		soulness_studio_vertex_t *v = &a[vertex];
+		vec3_t projected, cross_nt;
+		float handedness = 1.0f;
+		float dot = DotProduct( tangent, v->normal );
 
-		dot = DotProduct( bitangent, (&a)[vertex].normal );
-		VectorMA( bitangent, -dot, (&a)[vertex].normal, projected );
-		VectorCopy( projected, (&a)[vertex].bitangent );
-		SoulnessStudioGeometry_Normalize( (&a)[vertex].bitangent );
+		VectorMA( tangent, -dot, v->normal, projected );
+		VectorCopy( projected, v->tangent );
+
+		if( DotProduct( v->tangent, v->tangent ) <= 0.000001f )
+		{
+			vec3_t reference;
+			if( fabsf( v->normal[2] ) < 0.9f )
+				VectorSet( reference, 0.0f, 0.0f, 1.0f );
+			else
+				VectorSet( reference, 0.0f, 1.0f, 0.0f );
+			CrossProduct( reference, v->normal, v->tangent );
+		}
+		SoulnessStudioGeometry_Normalize( v->tangent );
+
+		CrossProduct( v->normal, v->tangent, cross_nt );
+		if( fabsf( determinant ) > 0.000001f &&
+			DotProduct( cross_nt, bitangent ) < 0.0f )
+			handedness = -1.0f;
+
+		VectorScale( cross_nt, handedness, v->bitangent );
+		SoulnessStudioGeometry_Normalize( v->bitangent );
 	}
 }
 
