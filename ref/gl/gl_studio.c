@@ -2037,13 +2037,55 @@ R_StudioSubmitMesh
 
 ===============
 */
+/*
+===============
+R_StudioCanBuildArrayMesh
+
+Check whether a triangle-command mesh fits in the shared DrawElements
+buffers before writing any vertices or indices.
+===============
+*/
+static qboolean R_StudioCanBuildArrayMesh( const short *ptricmds )
+{
+	size_t requiredVerts = 0;
+	size_t requiredElems = 0;
+
+	while( 1 )
+	{
+		int count = *ptricmds++;
+
+		if( count == 0 )
+			break;
+
+		if( count < 0 )
+			count = -count;
+
+		/* Every command emits one array vertex per command vertex. */
+		requiredVerts += (size_t)count;
+
+		/* Triangle strips and fans both emit (n - 2) triangles. */
+		if( count >= 3 )
+			requiredElems += (size_t)( count - 2 ) * 3;
+
+		if( requiredVerts > MAXSTUDIOVERTS || requiredElems > MAXSTUDIOVERTS * 6 )
+			return false;
+	}
+
+	if( g_studio.numverts > MAXSTUDIOVERTS ||
+		g_studio.numelems > MAXSTUDIOVERTS * 6 )
+		return false;
+
+	return requiredVerts <= MAXSTUDIOVERTS - g_studio.numverts &&
+		requiredElems <= MAXSTUDIOVERTS * 6 - g_studio.numelems;
+}
+
 static void R_StudioSubmitMesh( short *ptricmds, vec3_t *pstudionorms, float s, float t, float shellscale, int tesslevel )
 {
 	if( tesslevel > 0 )
 	{
 		// R_StudioDrawTruformMesh( ptricmds, pstudionorms, s, t, shellscale, tesslevel );
 	}
-	else if( r_studio_drawelements.value )
+	else if( r_studio_drawelements.value && R_StudioCanBuildArrayMesh( ptricmds ))
 	{
 		uint startArrayVerts = g_studio.numverts;
 		uint startArrayElems = g_studio.numelems;
