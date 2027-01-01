@@ -111,6 +111,7 @@ qboolean GL_SoulnessStudioDrawMesh( int base_texture, short *commands,
 	const float *modelview, const float *projection )
 {
 	unsigned int output = 0;
+	size_t command_vertices = 0;
 
 	if( !commands || !source_normals || !positions || !normals || !color_callback )
 		return false;
@@ -125,11 +126,15 @@ qboolean GL_SoulnessStudioDrawMesh( int base_texture, short *commands,
 			count = -count;
 		if( count <= 0 || count > MAXSTUDIOVERTS )
 			return false;
+		command_vertices += (size_t)count;
+		if( command_vertices > SOULNESS_STUDIO_MAX_VERTS )
+			return false;
 
 		for( i = 0; i < count; i++, commands += 4 )
 		{
 			soulness_studio_source_vertex_t *v = &s_soulness_command[i];
-			if( commands[0] < 0 || commands[1] < 0 )
+			if( commands[0] < 0 || commands[0] >= MAXSTUDIOVERTS ||
+				commands[1] < 0 || commands[1] >= MAXSTUDIOVERTS )
 				return false;
 			VectorCopy( positions[commands[0]], v->position );
 			VectorCopy( normals[commands[1]], v->normal );
