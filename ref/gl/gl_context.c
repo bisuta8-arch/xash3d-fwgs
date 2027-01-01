@@ -16,6 +16,7 @@ GNU General Public License for more details.
 // GL API function pointers, if any, reside in this translation unit
 #define APIENTRY_LINKAGE
 #include "gl_local.h"
+#include "gl_soulness.h"
 #include "gl_export.h"
 
 #if XASH_GL4ES
@@ -566,5 +567,8 @@ const ref_interface_t gReffuncs =
 	R_FillTriAPI,
 
 	VGUI_SetupDrawing,
+
+	GL_SoulnessCopyStudioMaterial,
+	GL_SoulnessFreeStudioMaterial,
 };
 
