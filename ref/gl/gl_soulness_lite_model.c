@@ -133,3 +133,108 @@ const mstudiomesh_t *SoulnessLiteModel_GetMesh( const soulness_lite_model_t *mod
 	 */
 	return &meshes[index];
 }
+
+
+/* Decode GoldSrc signed-short triangle strips (positive) and fans (negative). */
+static qboolean SoulnessLiteModel_DecodeCommands( const soulness_lite_model_t *model,
+	const mstudiomodel_t *submodel, const mstudiomesh_t *mesh,
+	int texture_width, int texture_height, qboolean use_uv,
+	soulness_lite_vertex_ref_t *output, size_t output_capacity, size_t *written )
+{
+	size_t offset, limit, total = 0;
+	qboolean terminated = false;
+
+	if( !model || !submodel || !mesh || !written || mesh->triindex < 0 ||
+		texture_width <= 0 || texture_height <= 0 )
+		return false;
+	if( !SoulnessLiteModel_RangeValid( model, mesh->triindex, 1, sizeof( int16_t ) ))
+		return false;
+
+	offset = (size_t)mesh->triindex;
+	limit = model->size;
+
+	while( offset <= limit && limit - offset >= sizeof( int16_t ))
+	{
+		int16_t command;
+		size_t vertices, i;
+
+		memcpy( &command, model->data + offset, sizeof( command ));
+		offset += sizeof( command );
+		if( command == 0 ) { terminated = true; break; }
+
+		vertices = (size_t)( command < 0 ? -(int)command : (int)command );
+		if( vertices < 3 || vertices > MAXSTUDIOVERTS ||
+			vertices > ( limit - offset ) / ( sizeof( int16_t ) * 4 ))
+			return false;
+
+		for( i = 0; i < vertices; ++i )
+		{
+			int16_t record[4];
+			memcpy( record, model->data + offset + i * sizeof( record ), sizeof( record ));
+			if( record[0] < 0 || record[0] >= submodel->numverts ||
+				record[1] < 0 || record[1] >= submodel->numnorms )
+				return false;
+		}
+
+		if( vertices - 2 > ( SIZE_MAX - total ) / 3 )
+			return false;
+		total += ( vertices - 2 ) * 3;
+		if( output && total > output_capacity )
+			return false;
+
+		if( output )
+		{
+			for( i = 0; i < vertices - 2; ++i )
+			{
+				size_t indices[3];
+				int k;
+
+				if( command > 0 )
+				{
+					if( i & 1 ) { indices[0] = i + 1; indices[1] = i; indices[2] = i + 2; }
+					else        { indices[0] = i; indices[1] = i + 1; indices[2] = i + 2; }
+				}
+				else
+				{
+					indices[0] = 0; indices[1] = i + 1; indices[2] = i + 2;
+				}
+
+				for( k = 0; k < 3; ++k )
+				{
+					int16_t record[4];
+					soulness_lite_vertex_ref_t *dst = &output[total - ( vertices - 2 ) * 3 + i * 3 + k];
+					memcpy( record, model->data + offset + indices[k] * sizeof( record ), sizeof( record ));
+					dst->vertex_index = (uint16_t)record[0];
+					dst->normal_index = (uint16_t)record[1];
+					if( use_uv )
+					{
+						dst->texcoord[0] = (float)record[2] / (float)texture_width;
+						dst->texcoord[1] = (float)record[3] / (float)texture_height;
+					}
+					else dst->texcoord[0] = dst->texcoord[1] = 0.0f;
+				}
+			}
+		}
+		offset += vertices * sizeof( int16_t ) * 4;
+	}
+
+	if( !terminated ) return false;
+	*written = total;
+	return true;
+}
+
+qboolean SoulnessLiteModel_DecodeMesh( const soulness_lite_model_t *model, const mstudiomodel_t *submodel,
+	const mstudiomesh_t *mesh, int texture_width, int texture_height, qboolean use_uv,
+	soulness_lite_vertex_ref_t *output, size_t output_capacity, size_t *output_count )
+{
+	size_t required = 0;
+	if( !output_count ) return false;
+	*output_count = 0;
+	if( !SoulnessLiteModel_DecodeCommands( model, submodel, mesh, texture_width, texture_height,
+		use_uv, NULL, 0, &required ))
+		return false;
+	if( !output ) { *output_count = required; return true; }
+	if( output_capacity < required ) return false;
+	return SoulnessLiteModel_DecodeCommands( model, submodel, mesh, texture_width, texture_height,
+		use_uv, output, output_capacity, output_count );
+}
