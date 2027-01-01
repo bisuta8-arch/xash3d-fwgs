@@ -174,3 +174,219 @@ qboolean SoulnessLiteAnim_BuildBoneMatrices( const soulness_lite_model_t *model,
 
 	return true;
 }
+
+
+static void SoulnessLiteAnim_BuildControllerAdjustments(
+	const soulness_lite_model_t *model,
+	const byte controller_values[MAXSTUDIOCONTROLLERS],
+	float adjustments[MAXSTUDIOCONTROLLERS] )
+{
+	const mstudiobonecontroller_t *controllers;
+	int i;
+
+	memset( adjustments, 0, sizeof( float ) * MAXSTUDIOCONTROLLERS );
+	if( !model->header->numbonecontrollers )
+		return;
+
+	controllers = (const mstudiobonecontroller_t *)( model->data +
+		model->header->bonecontrollerindex );
+
+	for( i = 0; i < model->header->numbonecontrollers; ++i )
+	{
+		const mstudiobonecontroller_t *controller = &controllers[i];
+		float value;
+		int channel = controller->index;
+		int type = controller->type & STUDIO_TYPES;
+
+		if( channel == STUDIO_MOUTH || channel < 0 ||
+			channel >= MAXSTUDIOCONTROLLERS )
+			continue;
+
+		if( controller->type & STUDIO_RLOOP )
+			value = (float)controller_values[channel] * (360.0f / 256.0f) +
+				controller->start;
+		else
+		{
+			float fraction = (float)controller_values[channel] / 255.0f;
+			if( fraction < 0.0f ) fraction = 0.0f;
+			if( fraction > 1.0f ) fraction = 1.0f;
+			value = (1.0f - fraction) * controller->start +
+				fraction * controller->end;
+		}
+
+		switch( type )
+		{
+		case STUDIO_XR:
+		case STUDIO_YR:
+		case STUDIO_ZR:
+			adjustments[i] = value * (3.14159265358979323846f / 180.0f);
+			break;
+		case STUDIO_X:
+		case STUDIO_Y:
+		case STUDIO_Z:
+			adjustments[i] = value;
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+static void SoulnessLiteAnim_BlendPose( int numbones,
+	vec3_t dst_positions[MAXSTUDIOBONES], vec4_t dst_quaternions[MAXSTUDIOBONES],
+	vec3_t src_positions[MAXSTUDIOBONES], vec4_t src_quaternions[MAXSTUDIOBONES],
+	float fraction )
+{
+	int i;
+	if( fraction < 0.0f ) fraction = 0.0f;
+	if( fraction > 1.0f ) fraction = 1.0f;
+
+	for( i = 0; i < numbones; ++i )
+	{
+		vec3_t position;
+		vec4_t quaternion;
+		VectorLerp( dst_positions[i], fraction, src_positions[i], position );
+		QuaternionSlerp( dst_quaternions[i], src_quaternions[i], fraction, quaternion );
+		VectorCopy( position, dst_positions[i] );
+		Vector4Copy( quaternion, dst_quaternions[i] );
+	}
+}
+
+qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
+	const soulness_lite_model_t *model, const mstudioseqdesc_t *sequence,
+	const void *anim_data, size_t anim_size, float frame,
+	const byte controller_values[MAXSTUDIOCONTROLLERS],
+	const byte blend_values[2], float (*bone_matrices)[3][4],
+	size_t matrix_capacity )
+{
+	const mstudiobone_t *bones;
+	const mstudiobonecontroller_t *controllers = NULL;
+	const mstudioanim_t *animations = (const mstudioanim_t *)anim_data;
+	vec3_t positions[4][MAXSTUDIOBONES];
+	vec4_t quaternions[4][MAXSTUDIOBONES];
+	float adjustments[MAXSTUDIOCONTROLLERS];
+	float local_matrices[MAXSTUDIOBONES][3][4];
+	int numbones, numblends, integer_frame, blend, i;
+	float fraction;
+
+	if( !model || !model->header || !sequence || !anim_data ||
+		!controller_values || !blend_values || !bone_matrices ||
+		!isfinite( frame ) )
+		return false;
+
+	numbones = model->header->numbones;
+	numblends = sequence->numblends;
+	if( numbones <= 0 || numbones > MAXSTUDIOBONES ||
+		matrix_capacity < (size_t)numbones ||
+		(numblends != 1 && numblends != 2 && numblends != 4) ||
+		sequence->numframes <= 0 )
+		return false;
+
+	/* Require the sequence descriptor to belong to this validated MDL. */
+	if( !SoulnessLiteAnim_RangeValid( model, model->header->seqindex,
+		(size_t)model->header->numseq, sizeof( mstudioseqdesc_t ) ) ||
+		(const byte *)sequence < model->data + model->header->seqindex ||
+		(const byte *)sequence + sizeof( *sequence ) >
+			model->data + model->header->seqindex +
+			(size_t)model->header->numseq * sizeof( mstudioseqdesc_t ) )
+		return false;
+
+	if( !SoulnessLiteAnim_RangeValid( model, model->header->boneindex,
+		(size_t)numbones, sizeof( mstudiobone_t ) ) )
+		return false;
+
+	if( model->header->numbonecontrollers < 0 ||
+		model->header->numbonecontrollers > MAXSTUDIOCONTROLLERS )
+		return false;
+	if( model->header->numbonecontrollers > 0 )
+	{
+		if( !SoulnessLiteAnim_RangeValid( model, model->header->bonecontrollerindex,
+			(size_t)model->header->numbonecontrollers,
+			sizeof( mstudiobonecontroller_t ) ))
+			return false;
+		controllers = (const mstudiobonecontroller_t *)( model->data +
+			model->header->bonecontrollerindex );
+	}
+
+	if( (size_t)numbones > anim_size / ( sizeof( mstudioanim_t ) * (size_t)numblends ))
+		return false;
+
+	if( frame < 0.0f ) frame = 0.0f;
+	if( frame > (float)( sequence->numframes - 1 ))
+		frame = (float)( sequence->numframes - 1 );
+	integer_frame = (int)frame;
+	fraction = frame - (float)integer_frame;
+
+	bones = (const mstudiobone_t *)( model->data + model->header->boneindex );
+	SoulnessLiteAnim_BuildControllerAdjustments( model, controller_values, adjustments );
+
+	/* Validate all animation streams before sampling or writing output. */
+	for( blend = 0; blend < numblends; ++blend )
+	{
+		const mstudioanim_t *blend_anim = animations + (size_t)blend * numbones;
+		size_t blend_offset = (size_t)blend * numbones * sizeof( mstudioanim_t );
+
+		for( i = 0; i < numbones; ++i )
+		{
+			int channel;
+			if( bones[i].parent < -1 || bones[i].parent >= i )
+				return false;
+			for( channel = 0; channel < 6; ++channel )
+			{
+				int controller = bones[i].bonecontroller[channel];
+				if( controller < -1 || controller >= MAXSTUDIOCONTROLLERS )
+					return false;
+				if( !SoulnessLiteAnim_ValidateChannel( &blend_anim[i],
+					anim_size - blend_offset - (size_t)i * sizeof( mstudioanim_t ),
+					channel, sequence->numframes ))
+					return false;
+			}
+		}
+	}
+
+	for( blend = 0; blend < numblends; ++blend )
+	{
+		const mstudioanim_t *blend_anim = animations + (size_t)blend * numbones;
+		for( i = 0; i < numbones; ++i )
+			R_StudioCalcBones( integer_frame, fraction, &bones[i], &blend_anim[i],
+				adjustments, positions[blend][i], quaternions[blend][i] );
+	}
+
+	if( numblends >= 2 )
+		SoulnessLiteAnim_BlendPose( numbones, positions[0], quaternions[0],
+			positions[1], quaternions[1], (float)blend_values[0] / 255.0f );
+
+	if( numblends == 4 )
+	{
+		SoulnessLiteAnim_BlendPose( numbones, positions[2], quaternions[2],
+			positions[3], quaternions[3], (float)blend_values[0] / 255.0f );
+		SoulnessLiteAnim_BlendPose( numbones, positions[0], quaternions[0],
+			positions[2], quaternions[2], (float)blend_values[1] / 255.0f );
+	}
+
+	if( sequence->motionbone < 0 || sequence->motionbone >= numbones )
+	{
+		if( sequence->motiontype & (STUDIO_X | STUDIO_Y | STUDIO_Z) )
+			return false;
+	}
+	else
+	{
+		if( sequence->motiontype & STUDIO_X ) positions[0][sequence->motionbone][0] = 0.0f;
+		if( sequence->motiontype & STUDIO_Y ) positions[0][sequence->motionbone][1] = 0.0f;
+		if( sequence->motiontype & STUDIO_Z ) positions[0][sequence->motionbone][2] = 0.0f;
+	}
+
+	for( i = 0; i < numbones; ++i )
+	{
+		SoulnessLiteAnim_QuaternionToMatrix( quaternions[0][i],
+			local_matrices[i], positions[0][i] );
+		if( bones[i].parent == -1 )
+			memcpy( bone_matrices[i], local_matrices[i], sizeof( local_matrices[i] ));
+		else
+			SoulnessLiteAnim_Concat( bone_matrices[i],
+				(const float (*)[4])bone_matrices[bones[i].parent],
+				(const float (*)[4])local_matrices[i] );
+	}
+
+	return true;
+}

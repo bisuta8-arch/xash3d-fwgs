@@ -24,4 +24,18 @@ qboolean SoulnessLiteAnim_BuildBoneMatrices( const soulness_lite_model_t *model,
 	const float controller_adjustments[MAXSTUDIOCONTROLLERS],
 	float (*bone_matrices)[3][4], size_t matrix_capacity );
 
+
+/*
+ * Build a GoldSrc 1/2/4-way sequence blend. blend_values are the two
+ * GoldSrc byte blend controls (0..255); controller_values are the
+ * 32 network controller bytes. anim_data contains blend-major arrays
+ * of numbones mstudioanim_t records.
+ */
+qboolean SoulnessLiteAnim_BuildSequenceBoneMatrices(
+	const soulness_lite_model_t *model, const mstudioseqdesc_t *sequence,
+	const void *anim_data, size_t anim_size, float frame,
+	const byte controller_values[MAXSTUDIOCONTROLLERS],
+	const byte blend_values[2], float (*bone_matrices)[3][4],
+	size_t matrix_capacity );
+
 #endif /* GL_SOULNESS_LITE_ANIM_H */
