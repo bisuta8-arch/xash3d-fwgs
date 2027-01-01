@@ -40,6 +40,7 @@ typedef struct
 // never gonna change, just shut up const warning
 CVAR_DEFINE_AUTO( r_shadows, "0", 0, "draw ugly shadows" );
 CVAR_DEFINE_AUTO( r_soulness_fabric, "1", FCVAR_GLCONFIG, "enable tactile fabric shading for studio models" );
+CVAR_DEFINE_AUTO( r_lighting_environment, "1", FCVAR_GLCONFIG, "use BSP environment lighting for first-person studio models" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_type, "-1", FCVAR_GLCONFIG, "fabric profile override: -1 uses each fabric map, 0 cotton, 1 wool, 2 silk, 3 denim, 4 leather, 5 synthetic, 6 knit" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_intensity, "1", FCVAR_GLCONFIG, "fabric surface effect intensity" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_detail, "1", FCVAR_GLCONFIG, "fabric weave microdetail intensity" );
@@ -3668,7 +3669,7 @@ static int R_StudioDrawPlayer( int flags, entity_state_t *pplayer )
 			RI.currententity->curstate.body = 1; // force helmet
 
 		lighting.plightvec = dir;
-		R_EntityDynamicLight( RI.currententity, &lighting, FBitSet( RI.rvp.flags, RF_DRAW_WORLD ), g_studio.time, g_studio.lightspot, g_studio.lightvec );
+		R_EntityDynamicLight( RI.currententity, &lighting, FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) || ( r_lighting_environment.value && RI.currententity == tr.viewent ), g_studio.time, g_studio.lightspot, g_studio.lightvec );
 
 		R_StudioEntityLight( &lighting );
 
@@ -3785,7 +3786,7 @@ static int R_StudioDrawModel( int flags )
 	if( flags & STUDIO_RENDER )
 	{
 		lighting.plightvec = dir;
-		R_EntityDynamicLight( RI.currententity, &lighting, FBitSet( RI.rvp.flags, RF_DRAW_WORLD ), g_studio.time, g_studio.lightspot, g_studio.lightvec );
+		R_EntityDynamicLight( RI.currententity, &lighting, FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) || ( r_lighting_environment.value && RI.currententity == tr.viewent ), g_studio.time, g_studio.lightspot, g_studio.lightvec );
 
 		R_StudioEntityLight( &lighting );
 
