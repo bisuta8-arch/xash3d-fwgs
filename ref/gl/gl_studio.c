@@ -1921,7 +1921,7 @@ static qboolean R_StudioTrySoulness( short *ptricmds, vec3_t *pstudionorms, floa
 		( g_nForceFaceFlags & STUDIO_NF_CHROME ))
 		return false;
 
-	Matrix4x4_ToArrayFloatGL( RI.modelviewMatrix, modelview );
+	Matrix4x4_ToArrayFloatGL( RI.worldviewMatrix, modelview );
 	Matrix4x4_ToArrayFloatGL( RI.projectionMatrix, projection );
 
 	return GL_SoulnessStudioDrawMesh( g_soulness_base_texture, ptricmds,
