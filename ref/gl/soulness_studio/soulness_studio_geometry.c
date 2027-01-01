@@ -315,6 +315,7 @@ static qboolean SoulnessStudioGeometry_Emit(
 	}
 	VectorClear( output->tangent );
 	VectorClear( output->bitangent );
+	VectorSet( output->color, 1.0f, 1.0f, 1.0f, 1.0f );
 	return true;
 }
 

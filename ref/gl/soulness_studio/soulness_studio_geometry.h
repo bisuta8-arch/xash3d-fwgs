@@ -14,6 +14,7 @@ typedef struct soulness_studio_vertex_s
 	vec2_t texcoord;
 	vec3_t tangent;
 	vec3_t bitangent;
+	vec4_t color;
 } soulness_studio_vertex_t;
 
 /*
@@ -21,7 +22,7 @@ typedef struct soulness_studio_vertex_s
  * The caller selects the bodypart submodel and resolved skin texture.
  * half_float_uv must be true when the resolved mesh texture has
  * STUDIO_NF_UV_COORDS set. bone_matrices contains model-space 3x4 transforms
- * for header->numbones.
+ * for header->numbones. Vertex color is initialized to white.
  *
  * Returns false for malformed/out-of-range MDL data, unsupported/missing
  * skinning data, or insufficient output capacity. No renderer globals or
