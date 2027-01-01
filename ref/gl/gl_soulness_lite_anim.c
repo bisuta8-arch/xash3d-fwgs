@@ -7,6 +7,9 @@
 #include "gl_local.h"
 #include "gl_soulness_lite_anim.h"
 
+#include <limits.h>
+#include <math.h>
+
 static qboolean SoulnessLiteAnim_RangeValid( const soulness_lite_model_t *model,
 	int offset, size_t count, size_t stride )
 {
