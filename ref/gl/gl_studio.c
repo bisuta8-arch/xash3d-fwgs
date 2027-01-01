@@ -2015,9 +2015,6 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
 	if( g_studio.numelems == startelems )
 		return;
 
-	if( R_StudioTrySoulness( startverts, startelems ))
-		return;
-
 	pglEnableClientState( GL_VERTEX_ARRAY );
 	pglVertexPointer( 3, GL_FLOAT, 12, g_studio.arrayverts );
 
@@ -2111,13 +2108,15 @@ static void R_StudioSubmitMesh( short *ptricmds, vec3_t *pstudionorms, float s, 
 		else
 			R_StudioBuildArrayNormalMesh( ptricmds, pstudionorms, s, t );
 
+#if XASH_GL4ES
+		if( r_soulness_studio.value && R_StudioTrySoulness( startArrayVerts, startArrayElems ))
+			return;
+#endif
 		if( r_studio_drawelements.value )
 			R_StudioDrawArrays( startArrayVerts, startArrayElems );
-#if XASH_GL4ES
-		else if( !R_StudioTrySoulness( startArrayVerts, startArrayElems ))
-#endif
+		else
 		{
-			/* Soulness did not handle this mesh: preserve the legacy renderer. */
+			/* Neither renderer handled this mesh: preserve the legacy path. */
 			if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
 				R_StudioDrawChromeMesh( ptricmds, pstudionorms, s, t, shellscale );
 			else if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
