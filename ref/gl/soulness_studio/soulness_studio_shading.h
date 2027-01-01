@@ -24,6 +24,17 @@ typedef struct soulness_studio_shading_params_s
 } soulness_studio_shading_params_t;
 
 #if XASH_GL4ES
+extern convar_t r_soulness_shading;
+extern convar_t r_soulness_diffuse;
+extern convar_t r_soulness_specular;
+extern convar_t r_soulness_roughness;
+extern convar_t r_soulness_metalness;
+extern convar_t r_soulness_normal_strength;
+extern convar_t r_soulness_ao_strength;
+extern convar_t r_soulness_envmap_strength;
+extern convar_t r_soulness_fresnel;
+extern convar_t r_soulness_emissive;
+
 typedef struct soulness_studio_shading_uniforms_s
 {
 	GLint enabled;
