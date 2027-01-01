@@ -343,3 +343,144 @@ qboolean SoulnessLiteModel_SkinMesh( const soulness_lite_model_t *model,
 
 	return true;
 }
+
+
+/*
+ * Two-pass body/skin builder. The first pass validates every selected mesh
+ * and computes exact output requirements, so capacity failures do not leave
+ * a partially written draw packet.
+ */
+qboolean SoulnessLiteModel_BuildBodyGeometry(
+	const soulness_lite_model_t *model, int body, int skin, qboolean use_uv,
+	const float (*bone_matrices)[3][4], size_t bone_count,
+	soulness_lite_vertex_ref_t *scratch_vertices, size_t scratch_capacity,
+	soulness_lite_skinned_vertex_t *output_vertices, size_t output_capacity,
+	soulness_lite_mesh_batch_t *output_meshes, size_t mesh_capacity,
+	size_t *output_vertex_count, size_t *output_mesh_count )
+{
+	const short *skin_refs;
+	const mstudiotexture_t *textures;
+	size_t required_vertices = 0, required_meshes = 0, max_mesh_vertices = 0;
+	int bodypart_index;
+
+	if( output_vertex_count ) *output_vertex_count = 0;
+	if( output_mesh_count ) *output_mesh_count = 0;
+
+	if( !model || !model->header || !bone_matrices ||
+		!scratch_vertices || !output_vertices || !output_meshes ||
+		!output_vertex_count || !output_mesh_count ||
+		model->header->numskinref <= 0 ||
+		model->header->numskinfamilies <= 0 ||
+		model->header->numtextures <= 0 ||
+		skin < 0 || skin >= model->header->numskinfamilies ||
+		model->header->skinindex < 0 || model->header->textureindex < 0 )
+		return false;
+
+	if( !SoulnessLiteModel_RangeValid( model, model->header->skinindex,
+		(size_t)model->header->numskinref * model->header->numskinfamilies,
+		sizeof( short )) ||
+		!SoulnessLiteModel_RangeValid( model, model->header->textureindex,
+		model->header->numtextures, sizeof( mstudiotexture_t )))
+		return false;
+
+	skin_refs = (const short *)( model->data + model->header->skinindex );
+	textures = (const mstudiotexture_t *)( model->data + model->header->textureindex );
+
+	/* Pass one: resolve bodypart variants and validate all selected meshes. */
+	for( bodypart_index = 0; bodypart_index < model->header->numbodyparts; ++bodypart_index )
+	{
+		const mstudiobodyparts_t *bodypart =
+			SoulnessLiteModel_GetBodyPart( model, bodypart_index );
+		const mstudiomodel_t *submodel;
+		int submodel_index, mesh_index;
+
+		if( !bodypart || bodypart->nummodels <= 0 || bodypart->base <= 0 )
+			return false;
+
+		submodel_index = ( body / bodypart->base ) % bodypart->nummodels;
+		if( submodel_index < 0 )
+			submodel_index += bodypart->nummodels;
+
+		submodel = SoulnessLiteModel_GetSubModel( model, bodypart, submodel_index );
+		if( !submodel )
+			return false;
+
+		for( mesh_index = 0; mesh_index < submodel->nummesh; ++mesh_index )
+		{
+			const mstudiomesh_t *mesh = SoulnessLiteModel_GetMesh( model, submodel, mesh_index );
+			size_t mesh_vertices = 0;
+			int texture_index;
+			const mstudiotexture_t *texture;
+
+			if( !mesh || mesh->skinref < 0 || mesh->skinref >= model->header->numskinref )
+				return false;
+			texture_index = skin_refs[skin * model->header->numskinref + mesh->skinref];
+			if( texture_index < 0 || texture_index >= model->header->numtextures )
+				return false;
+			texture = &textures[texture_index];
+			if( texture->width <= 0 || texture->height <= 0 )
+				return false;
+
+			if( !SoulnessLiteModel_DecodeMesh( model, submodel, mesh,
+				texture->width, texture->height, use_uv, NULL, 0, &mesh_vertices ))
+				return false;
+
+			if( mesh_vertices > SIZE_MAX - required_vertices ||
+				required_meshes == SIZE_MAX )
+				return false;
+			required_vertices += mesh_vertices;
+			++required_meshes;
+			if( mesh_vertices > max_mesh_vertices )
+				max_mesh_vertices = mesh_vertices;
+		}
+	}
+
+	if( required_vertices > output_capacity || required_meshes > mesh_capacity ||
+		max_mesh_vertices > scratch_capacity )
+		return false;
+
+	/* Pass two: decode, skin, and emit one independent draw batch per mesh. */
+	{
+		size_t vertex_cursor = 0, mesh_cursor = 0;
+
+		for( bodypart_index = 0; bodypart_index < model->header->numbodyparts; ++bodypart_index )
+		{
+			const mstudiobodyparts_t *bodypart =
+				SoulnessLiteModel_GetBodyPart( model, bodypart_index );
+			int submodel_index = ( body / bodypart->base ) % bodypart->nummodels;
+			const mstudiomodel_t *submodel =
+				SoulnessLiteModel_GetSubModel( model, bodypart, submodel_index );
+			int mesh_index;
+
+			for( mesh_index = 0; mesh_index < submodel->nummesh; ++mesh_index )
+			{
+				const mstudiomesh_t *mesh = SoulnessLiteModel_GetMesh( model, submodel, mesh_index );
+				int texture_index = skin_refs[skin * model->header->numskinref + mesh->skinref];
+				const mstudiotexture_t *texture = &textures[texture_index];
+				size_t mesh_vertices = 0;
+
+				if( !SoulnessLiteModel_DecodeMesh( model, submodel, mesh,
+					texture->width, texture->height, use_uv, scratch_vertices,
+					scratch_capacity, &mesh_vertices ) ||
+					!SoulnessLiteModel_SkinMesh( model, submodel, scratch_vertices,
+						mesh_vertices, bone_matrices, bone_count,
+						output_vertices + vertex_cursor, output_capacity - vertex_cursor ))
+					return false;
+
+				output_meshes[mesh_cursor].first_vertex = vertex_cursor;
+				output_meshes[mesh_cursor].vertex_count = mesh_vertices;
+				output_meshes[mesh_cursor].texture_index = texture_index;
+				output_meshes[mesh_cursor].bodypart_index = bodypart_index;
+				output_meshes[mesh_cursor].submodel_index = submodel_index;
+				output_meshes[mesh_cursor].mesh_index = mesh_index;
+				vertex_cursor += mesh_vertices;
+				++mesh_cursor;
+			}
+		}
+
+		*output_vertex_count = vertex_cursor;
+		*output_mesh_count = mesh_cursor;
+	}
+
+	return true;
+}

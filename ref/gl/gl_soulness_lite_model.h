@@ -40,6 +40,30 @@ typedef struct soulness_lite_skinned_vertex_s
 	float texcoord[2];
 } soulness_lite_skinned_vertex_t;
 
+/* One contiguous mesh batch in the CPU-skinned triangle stream. */
+typedef struct soulness_lite_mesh_batch_s
+{
+	size_t first_vertex;
+	size_t vertex_count;
+	int texture_index;
+	int bodypart_index;
+	int submodel_index;
+	int mesh_index;
+} soulness_lite_mesh_batch_t;
+
+/*
+ * Build the selected GoldSrc body/skin as a CPU-skinned triangle stream.
+ * scratch_vertices is temporary per-mesh triangle-reference storage.
+ * The caller owns all buffers; no renderer globals or GL state are used.
+ */
+qboolean SoulnessLiteModel_BuildBodyGeometry(
+	const soulness_lite_model_t *model, int body, int skin, qboolean use_uv,
+	const float (*bone_matrices)[3][4], size_t bone_count,
+	soulness_lite_vertex_ref_t *scratch_vertices, size_t scratch_capacity,
+	soulness_lite_skinned_vertex_t *output_vertices, size_t output_capacity,
+	soulness_lite_mesh_batch_t *output_meshes, size_t mesh_capacity,
+	size_t *output_vertex_count, size_t *output_mesh_count );
+
 /*
  * Build a triangle-list vertex stream using caller-supplied bone matrices.
  * Matrices are rigid 3x4 transforms in model space. Weighted-bone MDLs are
