@@ -26,6 +26,15 @@ float SoulnessStudio_AnimationEstimateInterpolant(
 	double current_time, double animation_time, double previous_animation_time,
 	qboolean interpolate );
 
+/* Decode one GoldSrc compressed animation channel.
+ * data_size is the readable byte length beginning at studio_data.
+ * axis is 0..5: X/Y/Z position, then X/Y/Z rotation.
+ */
+qboolean SoulnessStudio_AnimationDecodeChannel(
+	const byte *studio_data, size_t data_size,
+	const mstudioanim_t *animation, int axis, int frame, float fraction,
+	float base_value, float scale, float *out_value );
+
 /* Blend pose B into pose A; quaternion interpolation uses the shortest arc. */
 qboolean SoulnessStudio_AnimationBlendPoses(
 	int num_bones,

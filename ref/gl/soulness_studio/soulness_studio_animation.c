@@ -137,6 +137,145 @@ static void SoulnessStudio_QuaternionSlerp(
 	SoulnessStudio_QuaternionNormalize( output, output );
 }
 
+
+/*
+ * Decode the run-length encoded animation values used by GoldSrc MDL.
+ * Each run stores { valid, total }, followed by 'valid' signed samples.
+ * A run may cover more frames than it stores; the last valid sample is held
+ * until the next run begins. At the boundary, the next run's first sample
+ * supplies the interpolation endpoint, matching the original Studio code.
+ */
+static qboolean SoulnessStudio_AnimationReadShort(
+	const byte *data, size_t data_size, size_t offset, int16_t *value )
+{
+	if( !data || !value || offset > data_size || data_size - offset < sizeof( int16_t ))
+		return false;
+
+	memcpy( value, data + offset, sizeof( *value ));
+	return true;
+}
+
+static qboolean SoulnessStudio_AnimationReadRunValue(
+	const byte *data, size_t data_size, size_t run_offset,
+	int sample_index, int16_t *value )
+{
+	uint8_t valid, total;
+	size_t sample_offset;
+
+	if( run_offset > data_size || data_size - run_offset < 2 )
+		return false;
+
+	valid = data[run_offset];
+	total = data[run_offset + 1];
+	if( !total || !valid || valid > total || sample_index < 0 || sample_index >= valid )
+		return false;
+
+	sample_offset = run_offset + 2 + (size_t)sample_index * sizeof( int16_t );
+	return SoulnessStudio_AnimationReadShort( data, data_size, sample_offset, value );
+}
+
+qboolean SoulnessStudio_AnimationDecodeChannel(
+	const byte *studio_data, size_t data_size,
+	const mstudioanim_t *animation, int axis, int frame, float fraction,
+	float base_value, float scale, float *out_value )
+{
+	const byte *anim_bytes = (const byte *)animation;
+	size_t anim_offset, run_offset, next_offset;
+	int remaining, guard = 0;
+	uint8_t valid, total;
+	int16_t first, second;
+
+	if( !studio_data || !animation || !out_value || axis < 0 || axis >= 6 || frame < 0 )
+		return false;
+
+	if( anim_bytes < studio_data || (size_t)( anim_bytes - studio_data ) > data_size )
+		return false;
+
+	anim_offset = (size_t)( anim_bytes - studio_data );
+	if( data_size - anim_offset < sizeof( *animation ))
+		return false;
+
+	if( animation->offset[axis] == 0 )
+	{
+		*out_value = base_value;
+		return true;
+	}
+
+	run_offset = anim_offset + animation->offset[axis];
+	if( run_offset < anim_offset || run_offset >= data_size )
+		return false;
+
+	remaining = frame;
+	for( ;; )
+	{
+		if( run_offset > data_size || data_size - run_offset < 2 || ++guard > 256 )
+			return false;
+
+		valid = studio_data[run_offset];
+		total = studio_data[run_offset + 1];
+
+		if( !valid || !total || valid > total )
+			return false;
+
+		if( remaining < total )
+			break;
+
+		remaining -= total;
+		next_offset = run_offset + 2 + (size_t)valid * sizeof( int16_t );
+		if( next_offset <= run_offset || next_offset >= data_size )
+			return false;
+		run_offset = next_offset;
+	}
+
+	if( remaining < valid )
+	{
+		if( !SoulnessStudio_AnimationReadRunValue(
+			studio_data, data_size, run_offset, remaining, &first ))
+			return false;
+
+		if( remaining + 1 < valid )
+		{
+			if( !SoulnessStudio_AnimationReadRunValue(
+				studio_data, data_size, run_offset, remaining + 1, &second ))
+				return false;
+		}
+		else if( remaining + 1 < total )
+		{
+			second = first;
+		}
+		else
+		{
+			next_offset = run_offset + 2 + (size_t)( valid + 1 ) * sizeof( int16_t );
+			if( !SoulnessStudio_AnimationReadShort(
+				studio_data, data_size, next_offset, &second ))
+				return false;
+		}
+	}
+	else
+	{
+		if( !SoulnessStudio_AnimationReadRunValue(
+			studio_data, data_size, run_offset, valid - 1, &first ))
+			return false;
+
+		if( remaining + 1 < total )
+		{
+			second = first;
+		}
+		else
+		{
+			next_offset = run_offset + 2 + (size_t)( valid + 1 ) * sizeof( int16_t );
+			if( !SoulnessStudio_AnimationReadShort(
+				studio_data, data_size, next_offset, &second ))
+				return false;
+		}
+	}
+
+	fraction = SoulnessStudio_ClampFloat( fraction, 0.0f, 1.0f );
+	*out_value = base_value + ( (float)first +
+		( (float)second - (float)first ) * fraction ) * scale;
+	return true;
+}
+
 qboolean SoulnessStudio_AnimationBlendPoses(
 	int num_bones,
 	const soulness_studio_bone_pose_t *pose_a,
