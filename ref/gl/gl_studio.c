@@ -1979,38 +1979,44 @@ static void R_StudioBuildTangentBasis( uint startverts, uint startelems )
 	}
 }
 
+static qboolean R_StudioTrySoulness( uint startverts, uint startelems )
+{
+	if( g_studio.numelems == startelems )
+		return false;
+
+	/* Keep special, fogged and alpha-tested meshes on the original renderer. */
+	if( RI.currententity->curstate.rendermode != kRenderNormal ||
+		glState.isFogEnabled || pglIsEnabled( GL_ALPHA_TEST ) ||
+		( g_nFaceFlags & ( STUDIO_NF_CHROME | STUDIO_NF_UV_COORDS )) ||
+		( g_nForceFaceFlags & STUDIO_NF_CHROME ))
+		return false;
+
+	R_StudioBuildTangentBasis( startverts, startelems );
+
+	float modelview[16], projection[16];
+	Matrix4x4_ToArrayFloatGL( RI.modelviewMatrix, modelview );
+	Matrix4x4_ToArrayFloatGL( RI.projectionMatrix, projection );
+
+	if( !GL_SoulnessStudioBegin(
+		g_soulness_base_texture,
+		(const float *)g_studio.arrayverts, (const float *)g_studio.arraycoord,
+		(const byte *)g_studio.arraycolor, (const float *)g_studio.arraynorms,
+		(const float *)g_studio.arraytangents, (const float *)g_studio.arraybitangents,
+		modelview, projection ))
+		return false;
+
+	GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
+	GL_SoulnessStudioEnd();
+	return true;
+}
+
 static void R_StudioDrawArrays( uint startverts, uint startelems )
 {
 	if( g_studio.numelems == startelems )
 		return;
 
-	R_StudioBuildTangentBasis( startverts, startelems );
-
-	qboolean soulness_active = false;
-
-	/* Keep special, fogged and alpha-tested meshes on the original renderer. */
-	if( RI.currententity->curstate.rendermode == kRenderNormal &&
-		!glState.isFogEnabled && !pglIsEnabled( GL_ALPHA_TEST ) &&
-		!( g_nFaceFlags & ( STUDIO_NF_CHROME | STUDIO_NF_UV_COORDS )) &&
-		!( g_nForceFaceFlags & STUDIO_NF_CHROME ))
-	{
-		float modelview[16], projection[16];
-		Matrix4x4_ToArrayFloatGL( RI.modelviewMatrix, modelview );
-		Matrix4x4_ToArrayFloatGL( RI.projectionMatrix, projection );
-		soulness_active = GL_SoulnessStudioBegin(
-			g_soulness_base_texture,
-			(const float *)g_studio.arrayverts, (const float *)g_studio.arraycoord,
-			(const byte *)g_studio.arraycolor, (const float *)g_studio.arraynorms,
-			(const float *)g_studio.arraytangents, (const float *)g_studio.arraybitangents,
-			modelview, projection );
-	}
-
-	if( soulness_active )
-	{
-		GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
-		GL_SoulnessStudioEnd();
+	if( R_StudioTrySoulness( startverts, startelems ))
 		return;
-	}
 
 	pglEnableClientState( GL_VERTEX_ARRAY );
 	pglVertexPointer( 3, GL_FLOAT, 12, g_studio.arrayverts );
@@ -2087,7 +2093,13 @@ static void R_StudioSubmitMesh( short *ptricmds, vec3_t *pstudionorms, float s, 
 	{
 		// R_StudioDrawTruformMesh( ptricmds, pstudionorms, s, t, shellscale, tesslevel );
 	}
-	else if( r_studio_drawelements.value && R_StudioCanBuildArrayMesh( ptricmds ))
+	else if(
+#if XASH_GL4ES
+		( r_studio_drawelements.value || r_soulness_studio.value ) &&
+#else
+		r_studio_drawelements.value &&
+#endif
+		R_StudioCanBuildArrayMesh( ptricmds ))
 	{
 		uint startArrayVerts = g_studio.numverts;
 		uint startArrayElems = g_studio.numelems;
@@ -2099,7 +2111,20 @@ static void R_StudioSubmitMesh( short *ptricmds, vec3_t *pstudionorms, float s, 
 		else
 			R_StudioBuildArrayNormalMesh( ptricmds, pstudionorms, s, t );
 
-		R_StudioDrawArrays( startArrayVerts, startArrayElems );
+		if( r_studio_drawelements.value )
+			R_StudioDrawArrays( startArrayVerts, startArrayElems );
+#if XASH_GL4ES
+		else if( !R_StudioTrySoulness( startArrayVerts, startArrayElems ))
+#endif
+		{
+			/* Soulness did not handle this mesh: preserve the legacy renderer. */
+			if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
+				R_StudioDrawChromeMesh( ptricmds, pstudionorms, s, t, shellscale );
+			else if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
+				R_StudioDrawFloatMesh( ptricmds, pstudionorms );
+			else
+				R_StudioDrawNormalMesh( ptricmds, pstudionorms, s, t );
+		}
 	}
 	else
 	{
