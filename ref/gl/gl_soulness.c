@@ -330,6 +330,14 @@ qboolean GL_SoulnessStudioBegin( int base_texture, const float *positions, const
 	if( !gl_soulness_initialized || !r_soulness_studio.value )
 		return false;
 
+	/*
+	 * Studio arrays are client-memory pointers. The world VBO renderer may
+	 * have left buffer bindings behind, in which case these pointers would
+	 * be interpreted as offsets into a buffer instead of CPU addresses.
+	 */
+	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
+	pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
+
 	pglUseProgramObjectARB( gl_soulness_program );
 	pglUniformMatrix4fvARB( gl_soulness_modelview_location, 1, GL_FALSE, modelview );
 	pglUniformMatrix4fvARB( gl_soulness_projection_location, 1, GL_FALSE, projection );
@@ -373,6 +381,10 @@ void GL_SoulnessStudioEnd( void )
 	GL_SelectTexture( 3 );
 	GL_CleanUpTextureUnits( 1 );
 	GL_SelectTexture( 0 );
+
+	/* Do not leak buffer bindings into the next renderer pass. */
+	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
+	pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
 	pglUseProgramObjectARB( 0 );
 }
 
