@@ -2063,8 +2063,10 @@ static qboolean R_StudioCanBuildArrayMesh( const short *ptricmds )
 		/* Every command emits one array vertex per command vertex. */
 		requiredVerts += (size_t)count;
 
-		/* Triangle strips and fans both emit (n - 2) triangles. */
-		if( count >= 3 )
+		/* The index builder emits the first one or two vertices too. */
+		if( count < 3 )
+			requiredElems += (size_t)count;
+		else
 			requiredElems += (size_t)( count - 2 ) * 3;
 
 		if( requiredVerts > MAXSTUDIOVERTS || requiredElems > MAXSTUDIOVERTS * 6 )
