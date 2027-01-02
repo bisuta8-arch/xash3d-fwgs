@@ -78,6 +78,7 @@ CVAR_DEFINE_AUTO( r_sun_ambient, "0", FCVAR_GLCONFIG, "enable subtle sun ambient
 CVAR_DEFINE_AUTO( r_soulness_mirrors, "0", FCVAR_GLCONFIG, "enable real-time BSP planar mirrors" );
 CVAR_DEFINE_AUTO( r_soulness_mirrors_intensity, "1", FCVAR_GLCONFIG, "planar mirror reflection intensity (0-1)" );
 CVAR_DEFINE_AUTO( r_soulness_mirrors_resolution, "1", FCVAR_GLCONFIG, "planar mirror capture resolution scale (0.25-1)" );
+CVAR_DEFINE_AUTO( r_soulness_mirrors_max, "4", FCVAR_GLCONFIG, "maximum visible BSP mirrors rendered per frame (1-16)" );
 #endif
 #if XASH_WIN32 && !XASH_GLES
 CVAR_DEFINE_AUTO( r_sun_daytime, "0", FCVAR_GLCONFIG, "enable Soulness dynamic day/night sun cycle" );
