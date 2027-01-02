@@ -559,9 +559,18 @@ void R_SetupGL( qboolean set_gl_state )
 	{
 		int mirror_width, mirror_height;
 
-		GL_BindMirrorTarget();
 		GL_GetMirrorTargetSize( &mirror_width, &mirror_height );
-		pglViewport( 0, 0, mirror_width, mirror_height );
+		if( GL_GetMirrorTexture() > 0 && mirror_width > 0 && mirror_height > 0 )
+		{
+			GL_BindMirrorTarget();
+			pglViewport( 0, 0, mirror_width, mirror_height );
+		}
+		else
+		{
+			// Keep an uninitialized mirror pass from binding an invalid target.
+			GL_BindWindowTarget();
+			pglViewport( RI.rvp.viewport[0], RI.rvp.viewport[1], RI.rvp.viewport[2], RI.rvp.viewport[3] );
+		}
 	}
 	else if( !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
 	{
