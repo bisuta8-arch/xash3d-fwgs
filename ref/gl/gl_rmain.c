@@ -1075,7 +1075,7 @@ static qboolean R_RenderMirrorCapture( void )
 		!FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
 		return false;
 
-	mirrorCount = R_GetVisibleMirrorCount();
+	mirrorCount = Q_min( R_GetVisibleMirrorCount(), Q_max( 1, Q_min( 16, (int)r_soulness_mirrors_max.value )));
 	if( mirrorCount <= 0 )
 		return false;
 
