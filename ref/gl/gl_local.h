@@ -467,6 +467,8 @@ void R_MarkLeaves( void );
 void R_DrawWorld( void );
 #if XASH_WIN32 && !XASH_GLES
 msurface_t *R_GetVisibleMirrorSurface( void );
+int R_GetVisibleMirrorCount( void );
+void R_SetVisibleMirrorIndex( int index );
 qboolean R_GetVisibleMirrorPlane( vec3_t normal, float *dist );
 void R_DrawVisibleMirrorSurface( const matrix4x4 captureMatrix );
 #endif
