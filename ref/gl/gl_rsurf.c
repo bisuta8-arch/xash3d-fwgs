@@ -4262,7 +4262,8 @@ void R_DrawWorld( void )
 
 	R_ClearSkyBox ();
 #if XASH_WIN32 && !XASH_GLES
-	visible_mirror_surface = NULL;
+	if( !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ))
+		visible_mirror_surface = NULL;
 #endif
 
 	double start = gEngfuncs.pfnTime();
