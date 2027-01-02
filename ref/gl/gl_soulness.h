@@ -4,6 +4,7 @@
 #if XASH_GL4ES
 extern convar_t r_soulness_envmap;
 extern convar_t r_soulness_fabric;
+extern convar_t r_soulness_fabric_strength;
 extern convar_t r_soulness_normal;
 extern convar_t r_soulness_studio;
 #endif
