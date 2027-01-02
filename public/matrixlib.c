@@ -209,6 +209,40 @@ void Matrix4x4_ConcatTransforms( matrix4x4 out, const matrix4x4 in1, const matri
 	out[2][3] = in1[2][0] * in2[0][3] + in1[2][1] * in2[1][3] + in1[2][2] * in2[2][3] + in1[2][3];
 }
 
+/*
+====================
+Matrix4x4_CreateReflection
+
+Build a world-space reflection matrix for the plane
+normal . point = dist. The normal is normalized internally.
+====================
+*/
+void Matrix4x4_CreateReflection( matrix4x4 out, const vec3_t normal, float dist )
+{
+	float length = sqrt( DotProduct( normal, normal ));
+	vec3_t n;
+
+	if( length <= 0.000001f )
+	{
+		Matrix4x4_LoadIdentity( out );
+		return;
+	}
+
+	VectorScale( normal, 1.0f / length, n );
+	dist /= length;
+
+	for( int i = 0; i < 3; i++ )
+	{
+		for( int j = 0; j < 3; j++ )
+			out[i][j] = ( i == j ? 1.0f : 0.0f ) - 2.0f * n[i] * n[j];
+
+		out[i][3] = 2.0f * dist * n[i];
+	}
+
+	out[3][0] = out[3][1] = out[3][2] = 0.0f;
+	out[3][3] = 1.0f;
+}
+
 void Matrix4x4_CreateFromEntity( matrix4x4 out, const vec3_t angles, const vec3_t origin, float scale )
 {
 	if( angles[ROLL] )
