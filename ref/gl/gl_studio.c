@@ -43,6 +43,7 @@ CVAR_DEFINE_AUTO( r_soulness_fabric, "1", FCVAR_GLCONFIG, "enable tactile fabric
 CVAR_DEFINE_AUTO( r_lighting_environment, "1", FCVAR_GLCONFIG, "use BSP environment lighting for first-person studio models" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_type, "-1", FCVAR_GLCONFIG, "fabric profile override: -1 uses each fabric map, 0 cotton, 1 wool, 2 silk, 3 denim, 4 leather, 5 synthetic, 6 knit" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_intensity, "1", FCVAR_GLCONFIG, "fabric surface effect intensity" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_strength, "1", FCVAR_GLCONFIG, "overall Soulness fabric material strength (0-2)" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_detail, "1", FCVAR_GLCONFIG, "fabric weave microdetail intensity" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_sheen, "1", FCVAR_GLCONFIG, "fabric anisotropic sheen intensity" );
 CVAR_DEFINE_AUTO( r_soulness_fabric_sss, "0.35", FCVAR_GLCONFIG, "fabric soft back-scattering intensity" );
@@ -213,7 +214,7 @@ static GLint studioPBRVolumetricReflection=-1, studioPBRVolumetricIntensity=-1;
 static GLint studioPBRVolumetricDistance=-1, studioPBRVolumetricQuality=-1, studioPBRVolumetricThickness=-1;
 static GLint studioPBRReflectionFlatshade=-1;
 static GLint studioPBRFabricSampler=-1, studioPBRHasFabricMap=-1;
-static GLint studioPBRFabricType=-1, studioPBRFabricIntensity=-1, studioPBRFabricDetail=-1;
+static GLint studioPBRFabricType=-1, studioPBRFabricIntensity=-1, studioPBRFabricStrength=-1, studioPBRFabricDetail=-1;
 static GLint studioPBRFabricSheen=-1, studioPBRFabricSSS=-1;
 static GLint studioPBRFabricTime=-1, studioPBRFabricWind=-1, studioPBRFabricMotion=-1, studioPBRFabricWater=-1;
 static GLint studioPBRFabricDeform=-1, studioPBRFabricAmplitude=-1;
@@ -265,10 +266,10 @@ static qboolean R_StudioPBRInit( void )
 		"varying vec3 vViewNormal;\n"
 		"varying vec4 vLighting;\n"
 		"varying vec3 vLightDir;uniform vec3 uLightDir;\n"
-		"uniform sampler2D uFabric;uniform float uHasFabricMap;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;uniform float uFabricDeform;uniform float uFabricAmplitude;\n"
+		"uniform sampler2D uFabric;uniform float uHasFabricMap;uniform float uFabricStrength;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;uniform float uFabricDeform;uniform float uFabricAmplitude;\n"
 		"void main(){vec4 vertex=gl_Vertex;"
 		"float fabricVertexMask=texture2D(uFabric,gl_MultiTexCoord0.xy).r; if(uHasFabricMap>0.5&&uFabricDeform>0.5&&fabricVertexMask>0.001){"
-		"float fabricVertexStrength=clamp(fabricVertexMask,0.0,1.0);\n"
+		"float fabricVertexStrength=clamp(fabricVertexMask,0.0,1.0)*clamp(uFabricStrength,0.0,2.0);\n"
 		"vec2 windDir=normalize(uFabricWind.xy+vec2(0.0001,0.0001));"
 		"float phase=dot(gl_MultiTexCoord0.xy,windDir)*20.0-uFabricTime*max(uFabricWind.z,0.0)*2.0;"
 		"float wave=sin(phase+sin(gl_MultiTexCoord0.y*8.0+uFabricTime*0.65)*0.55);"
@@ -285,7 +286,7 @@ static qboolean R_StudioPBRInit( void )
 		"uniform sampler2D uAlbedo;uniform sampler2D uNormal;uniform sampler2D uRoughness;"
 		"uniform sampler2D uMetalness;uniform sampler2D uAO;uniform sampler2D uORM;"
 		"uniform sampler2D uSpecular;uniform sampler2D uGlossiness;uniform sampler2D uEmissive;uniform sampler2D uEnvMap;uniform sampler2D uFabric;"
-		"uniform float uHasFabricMap;uniform float uFabricType;uniform float uFabricIntensity;uniform float uFabricDetail;uniform float uFabricSheen;uniform float uFabricSSS;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;"
+		"uniform float uHasFabricMap;uniform float uFabricType;uniform float uFabricIntensity;uniform float uFabricStrength;uniform float uFabricDetail;uniform float uFabricSheen;uniform float uFabricSSS;uniform float uFabricTime;uniform vec3 uFabricWind;uniform float uFabricMotion;uniform float uFabricWater;"
 		"uniform sampler2D uSceneColor;uniform sampler2D uSceneDepth;uniform float uSSRStrength;uniform mat4 uProjection;"
 		"uniform float uVolumetricReflection;uniform float uVolumetricIntensity;uniform float uVolumetricDistance;uniform float uVolumetricQuality;uniform float uVolumetricThickness;uniform float uReflectionFlatshade;"
 		"uniform float uHasNormal;uniform float uHasRoughness;uniform float uHasMetalness;uniform float uHasAO;uniform float uHasORM;"
@@ -303,7 +304,7 @@ static qboolean R_StudioPBRInit( void )
 		"float metal=texture2D(uMetalness,vTexCoord).r*uHasMetalness;metal=mix(metal,orm.b,uHasORM);"
 		"float ao=mix(1.0,texture2D(uAO,vTexCoord).r,uHasAO);ao=mix(ao,orm.r,uHasORM);"
 		"vec3 diffuse=a.rgb*vLighting.rgb*(1.0-metal*0.65);"
-		"vec4 fabricData=texture2D(uFabric,vTexCoord);float fabricMask=uFabricIntensity*fabricData.r*uHasFabricMap;"
+		"vec4 fabricData=texture2D(uFabric,vTexCoord);float fabricMask=uFabricIntensity*uFabricStrength*fabricData.r*uHasFabricMap;"
 		"float fabricWeave=mix(0.55,fabricData.g,uHasFabricMap);float fabricFiberSheen=mix(0.65,fabricData.b,uHasFabricMap);"
 		"float fabricThickness=0.65;float fabricType=uFabricType<0.0?floor(fabricData.a*6.0+0.5):uFabricType;"
 		"float fabricDynamic=fabricMask*clamp(uFabricMotion+uFabricWind.z,0.0,2.0);"
@@ -432,6 +433,7 @@ static qboolean R_StudioPBRInit( void )
 	studioPBRHasFabricMap=studioPBRGetUniformLocation(studioPBRProgram,"uHasFabricMap");
 	studioPBRFabricType=studioPBRGetUniformLocation(studioPBRProgram,"uFabricType");
 	studioPBRFabricIntensity=studioPBRGetUniformLocation(studioPBRProgram,"uFabricIntensity");
+	studioPBRFabricStrength=studioPBRGetUniformLocation(studioPBRProgram,"uFabricStrength");
 	studioPBRFabricDetail=studioPBRGetUniformLocation(studioPBRProgram,"uFabricDetail");
 	studioPBRFabricSheen=studioPBRGetUniformLocation(studioPBRProgram,"uFabricSheen");
 	studioPBRFabricSSS=studioPBRGetUniformLocation(studioPBRProgram,"uFabricSSS");
@@ -586,6 +588,7 @@ static qboolean R_StudioPBRBegin( int basetex, int flags )
 	studioPBRUniform1i(studioPBRFabricSampler,fabricUnit>=0?fabricUnit:0);
 	studioPBRUniform1f(studioPBRFabricType,bound(-1.0f,r_soulness_fabric_type.value,6.0f));
 	studioPBRUniform1f(studioPBRFabricIntensity,bound(0.0f,r_soulness_fabric_intensity.value,2.0f));
+	studioPBRUniform1f(studioPBRFabricStrength,bound(0.0f,r_soulness_fabric_strength.value,2.0f));
 	studioPBRUniform1f(studioPBRFabricDetail,bound(0.0f,r_soulness_fabric_detail.value,2.0f));
 	studioPBRUniform1f(studioPBRFabricSheen,bound(0.0f,r_soulness_fabric_sheen.value,2.0f));
 	studioPBRUniform1f(studioPBRFabricSSS,bound(0.0f,r_soulness_fabric_sss.value,2.0f));
@@ -705,6 +708,7 @@ void R_StudioInit( void )
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_type );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_intensity );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_strength );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_detail );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sheen );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_sss );
