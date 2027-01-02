@@ -4366,15 +4366,22 @@ void R_MarkLeaves( void )
 		RI.viewleaf = NULL;
 	}
 
-	vec3_t test = Vec3( RI.rvp.vieworigin );
+	vec3_t vieworigin, test;
+#if XASH_WIN32 && !XASH_GLES
+	if( FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ))
+		VectorCopy( RI.cullorigin, vieworigin );
+	else
+#endif
+		VectorCopy( RI.rvp.vieworigin, vieworigin );
+	VectorCopy( vieworigin, test );
 
 	if( RI.viewleaf != NULL )
 	{
 		// merge two leafs that can be a crossed-line contents
 		if( RI.viewleaf->contents == CONTENTS_EMPTY )
-			VectorSet( test, RI.rvp.vieworigin[0], RI.rvp.vieworigin[1], RI.rvp.vieworigin[2] - 16.0f );
+			VectorSet( test, vieworigin[0], vieworigin[1], vieworigin[2] - 16.0f );
 		else
-			VectorSet( test, RI.rvp.vieworigin[0], RI.rvp.vieworigin[1], RI.rvp.vieworigin[2] + 16.0f );
+			VectorSet( test, vieworigin[0], vieworigin[1], vieworigin[2] + 16.0f );
 
 		leaf = gEngfuncs.Mod_PointInLeaf( test, WORLDMODEL->nodes, WORLDMODEL );
 
@@ -4395,7 +4402,7 @@ void R_MarkLeaves( void )
 	if( r_novis.value || FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ) || !RI.viewleaf || !WORLDMODEL->visdata )
 		novis = true;
 
-	gEngfuncs.R_FatPVS( RI.rvp.vieworigin, r_pvs_radius->value, RI.visbytes, false, novis );
+	gEngfuncs.R_FatPVS( vieworigin, r_pvs_radius->value, RI.visbytes, false, novis );
 	if( force && !novis )
 		gEngfuncs.R_FatPVS( test, r_pvs_radius->value, RI.visbytes, true, novis );
 
