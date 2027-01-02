@@ -1053,7 +1053,7 @@ R_SetupRefParams must be called right before
 ================
 R_RenderMirrorCapture
 
-Render one reflected scene into the dedicated mirror target.
+Render each selected visible mirror plane into the shared mirror target.
 The main view and its entity list are retained; mirror passes never recurse.
 ================
 */
