@@ -897,6 +897,7 @@ extern convar_t r_sun_ambient;
 extern convar_t r_soulness_mirrors;
 extern convar_t r_soulness_mirrors_intensity;
 extern convar_t r_soulness_mirrors_resolution;
+extern convar_t r_soulness_mirrors_max;
 extern convar_t r_sun_daytime;
 extern convar_t r_sun_daytime_speed;
 extern convar_t r_sun_daytime_time;
