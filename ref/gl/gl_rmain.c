@@ -1066,11 +1066,17 @@ static qboolean R_RenderMirrorCapture( void )
 	float savedFrametime = tr.frametime;
 	int savedDlightFrame = tr.dlightframecount;
 	int width, height;
+	int mirrorCount, i;
+	qboolean rendered = false;
 
 	mirrorCaptureValid = false;
 
 	if( !r_soulness_mirrors.value || FBitSet( RI.rvp.flags, RF_DRAW_MIRROR|RF_DRAW_CUBEMAP ) ||
-		!FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) || !R_GetVisibleMirrorSurface() )
+		!FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+		return false;
+
+	mirrorCount = R_GetVisibleMirrorCount();
+	if( mirrorCount <= 0 )
 		return false;
 
 	width = Q_max( 1, RI.rvp.viewport[2] );
@@ -1083,23 +1089,38 @@ static qboolean R_RenderMirrorCapture( void )
 	if( !GL_EnsureMirrorTarget( width, height ))
 		return false;
 
-	memcpy( &savedRI, &RI, sizeof( savedRI ));
+	for( i = 0; i < mirrorCount; i++ )
+	{
+		R_SetVisibleMirrorIndex( i );
+		if( !R_GetVisibleMirrorSurface() )
+			continue;
 
-	SetBits( RI.rvp.flags, RF_DRAW_MIRROR );
-	R_RenderScene();
-	Matrix4x4_Copy( mirrorCaptureMatrix, RI.worldviewProjectionMatrix );
-	mirrorCaptureValid = true;
+		memcpy( &savedRI, &RI, sizeof( savedRI ));
 
-	memcpy( &RI, &savedRI, sizeof( RI ));
-	tr.frametime = savedFrametime;
-	tr.dlightframecount = savedDlightFrame;
+		SetBits( RI.rvp.flags, RF_DRAW_MIRROR );
+		R_RenderScene();
+		Matrix4x4_Copy( mirrorCaptureMatrix, RI.worldviewProjectionMatrix );
+		mirrorCaptureValid = true;
 
-	// Rebind the main scene target and restore its viewport/matrices.
-	R_SetupGL( true );
+		memcpy( &RI, &savedRI, sizeof( RI ));
+		tr.frametime = savedFrametime;
+		tr.dlightframecount = savedDlightFrame;
 
-	// The mirror pass wrote a different PVS; force a fresh main-view PVS next frame.
-	tr.fResetVis = true;
-	return true;
+		// Rebind the main scene target before compositing this mirror.
+		R_SetupGL( true );
+		if( mirrorCaptureValid )
+		{
+			R_DrawVisibleMirrorSurface( mirrorCaptureMatrix );
+			rendered = true;
+		}
+
+		// The mirror pass wrote a different PVS; refresh the main-view PVS.
+		tr.fResetVis = true;
+	}
+
+	R_SetVisibleMirrorIndex( 0 );
+	mirrorCaptureValid = rendered;
+	return rendered;
 }
 #endif
 
@@ -1139,8 +1160,7 @@ void R_RenderScene( void )
 	R_DrawWaterSurfaces();
 
 #if XASH_WIN32 && !XASH_GLES
-	if( R_RenderMirrorCapture() && mirrorCaptureValid )
-		R_DrawVisibleMirrorSurface( mirrorCaptureMatrix );
+	R_RenderMirrorCapture();
 #endif
 }
 
