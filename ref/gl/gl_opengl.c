@@ -1262,6 +1262,7 @@ static void GL_InitCommands( void )
 #if XASH_GL4ES
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_envmap );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric );
+	gEngfuncs.Cvar_RegisterVariable( &r_soulness_fabric_strength );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_normal );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_studio );
 	gEngfuncs.Cvar_RegisterVariable( &r_soulness_shading );
