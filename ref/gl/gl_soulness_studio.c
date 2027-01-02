@@ -13,6 +13,7 @@
 #if XASH_GL4ES
 CVAR_DEFINE_AUTO( r_soulness_envmap, "1", FCVAR_GLCONFIG, "enable Soulness environment mapping" );
 CVAR_DEFINE_AUTO( r_soulness_fabric, "1", FCVAR_GLCONFIG, "enable Soulness fabric material effect" );
+CVAR_DEFINE_AUTO( r_soulness_fabric_strength, "1.0", FCVAR_GLCONFIG, "Soulness fabric material effect strength" );
 CVAR_DEFINE_AUTO( r_soulness_normal, "1", FCVAR_GLCONFIG, "enable Soulness normal mapping" );
 CVAR_DEFINE_AUTO( r_soulness_studio, "0", FCVAR_GLCONFIG, "enable Soulness GLSL path for supported Studio meshes" );
 
@@ -22,6 +23,7 @@ static GLint gl_soulness_modelview_location = -1, gl_soulness_projection_locatio
 static GLint gl_soulness_normal_location = -1, gl_soulness_envmap_location = -1, gl_soulness_fabric_location = -1;
 static GLint gl_soulness_has_normal_location = -1, gl_soulness_has_envmap_location = -1, gl_soulness_has_fabric_location = -1;
 static GLint gl_soulness_use_normal_location = -1, gl_soulness_use_envmap_location = -1, gl_soulness_use_fabric_location = -1;
+static GLint gl_soulness_fabric_strength_location = -1;
 static GLint gl_soulness_attrib[6] = { -1, -1, -1, -1, -1, -1 };
 
 /* Optional Studio material maps, indexed by the base GL texture ID. */
@@ -173,6 +175,7 @@ static const GLcharARB gl_soulness_fragment_source[] =
 	"uniform float uUseNormal;\n"
 	"uniform float uUseEnvMap;\n"
 	"uniform float uUseFabric;\n"
+	"uniform float uFabricStrength;\n"
 	"varying vec2 vTexCoord;\n"
 	"varying vec4 vColor;\n"
 	"varying vec3 vNormal;\n"
@@ -191,7 +194,7 @@ static const GLcharARB gl_soulness_fragment_source[] =
 	" if (uHasFabric > 0.5 && uUseFabric > 0.5) {\n"
 	"  vec3 fabric = texture2D(uFabricMap, vTexCoord).rgb;\n"
 	"  float weave = 0.5 + 0.5 * sin(vTexCoord.x * 420.0) * sin(vTexCoord.y * 420.0);\n"
-	"  base.rgb *= mix(vec3(0.88), fabric * (0.92 + weave * 0.08), 0.35);\n"
+	"  base.rgb *= mix(vec3(0.88), fabric * (0.92 + weave * 0.08), clamp(0.35 * uFabricStrength, 0.0, 1.0));\n"
 	" }\n"
 	" if (uHasEnvMap > 0.5 && uUseEnvMap > 0.5) {\n"
 	"  vec3 V = normalize(vViewDir);\n"
@@ -338,6 +341,7 @@ void GL_SoulnessStudioInit( void )
 	gl_soulness_use_normal_location = pglGetUniformLocationARB( gl_soulness_program, "uUseNormal" );
 	gl_soulness_use_envmap_location = pglGetUniformLocationARB( gl_soulness_program, "uUseEnvMap" );
 	gl_soulness_use_fabric_location = pglGetUniformLocationARB( gl_soulness_program, "uUseFabric" );
+	gl_soulness_fabric_strength_location = pglGetUniformLocationARB( gl_soulness_program, "uFabricStrength" );
 
 	gl_soulness_initialized = true;
 	gEngfuncs.Con_Printf( "Soulness: Android GL4ES foundation initialized (GLSL ES 1.00 program linked)\n" );
@@ -377,6 +381,7 @@ qboolean GL_SoulnessStudioBegin( int base_texture, const float *positions, const
 	pglUniform1fARB( gl_soulness_use_normal_location, r_soulness_normal.value ? 1.0f : 0.0f );
 	pglUniform1fARB( gl_soulness_use_envmap_location, r_soulness_envmap.value ? 1.0f : 0.0f );
 	pglUniform1fARB( gl_soulness_use_fabric_location, r_soulness_fabric.value ? 1.0f : 0.0f );
+	pglUniform1fARB( gl_soulness_fabric_strength_location, bound( 0.0f, r_soulness_fabric_strength.value, 4.0f ));
 	GL_Bind( 1, material && material->normal ? material->normal : tr.defaultTexture );
 	GL_Bind( 2, material && material->envmap ? material->envmap : tr.defaultTexture );
 	GL_Bind( 3, material && material->fabric ? material->fabric : tr.defaultTexture );
@@ -428,6 +433,7 @@ void GL_SoulnessStudioShutdown( void )
 	gl_soulness_normal_location = gl_soulness_envmap_location = gl_soulness_fabric_location = -1;
 	gl_soulness_has_normal_location = gl_soulness_has_envmap_location = gl_soulness_has_fabric_location = -1;
 	gl_soulness_use_normal_location = gl_soulness_use_envmap_location = gl_soulness_use_fabric_location = -1;
+	gl_soulness_fabric_strength_location = -1;
 	gl_soulness_initialized = false;
 }
 
