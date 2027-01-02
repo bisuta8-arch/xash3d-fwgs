@@ -1075,6 +1075,11 @@ static qboolean R_RenderMirrorCapture( void )
 
 	width = Q_max( 1, RI.rvp.viewport[2] );
 	height = Q_max( 1, RI.rvp.viewport[3] );
+	{
+		float resolution = Q_max( 0.25f, Q_min( 1.0f, r_soulness_mirrors_resolution.value ));
+		width = Q_max( 128, (int)( width * resolution ));
+		height = Q_max( 128, (int)( height * resolution ));
+	}
 	if( !GL_EnsureMirrorTarget( width, height ))
 		return false;
 
