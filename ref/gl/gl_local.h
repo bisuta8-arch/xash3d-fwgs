@@ -893,6 +893,8 @@ extern convar_t	r_sun_allowed;
 #if XASH_WIN32 && !XASH_GLES
 extern convar_t r_sun_ambient;
 extern convar_t r_soulness_mirrors;
+extern convar_t r_soulness_mirrors_intensity;
+extern convar_t r_soulness_mirrors_resolution;
 extern convar_t r_sun_daytime;
 extern convar_t r_sun_daytime_speed;
 extern convar_t r_sun_daytime_time;
