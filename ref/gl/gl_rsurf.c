@@ -4041,12 +4041,31 @@ loc0:
 			continue;
 
 #if XASH_WIN32 && !XASH_GLES
-		// Collect visible world surfaces explicitly named "mirror".
-		// Mirror capture is performed separately; never discover mirrors recursively.
+		// Collect one representative per visible mirror plane.
+		// Multiple BSP polygons on the same plane are composited together.
 		if( !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ) &&
 			visible_mirror_count < MAX_VISIBLE_MIRROR_SURFACES &&
+			surf->plane && surf->texinfo && surf->texinfo->texture &&
 			!Q_stricmp( surf->texinfo->texture->name, "mirror" ))
-			visible_mirror_surfaces[visible_mirror_count++] = surf;
+		{
+			int mirrorIndex;
+			qboolean duplicate = false;
+
+			for( mirrorIndex = 0; mirrorIndex < visible_mirror_count; mirrorIndex++ )
+			{
+				msurface_t *known = visible_mirror_surfaces[mirrorIndex];
+
+				if( known->plane == surf->plane &&
+					FBitSet( known->flags, SURF_PLANEBACK ) == FBitSet( surf->flags, SURF_PLANEBACK ))
+				{
+					duplicate = true;
+					break;
+				}
+			}
+
+			if( !duplicate )
+				visible_mirror_surfaces[visible_mirror_count++] = surf;
+		}
 #endif
 
 		if( surf->flags & SURF_DRAWSKY )
@@ -4320,10 +4339,11 @@ mirror correctly occlude the reflection.
 */
 void R_DrawVisibleMirrorSurface( const matrix4x4 captureMatrix )
 {
-	msurface_t *surf = R_GetVisibleMirrorSurface();
+	msurface_t *selected = R_GetVisibleMirrorSurface();
 	int texture = GL_GetMirrorTexture();
+	int surfaceIndex;
 
-	if( !surf || !surf->polys || texture <= 0 )
+	if( !selected || !WORLDMODEL || texture <= 0 )
 		return;
 
 	RI.currententity = CL_GetEntityByIndex( 0 );
@@ -4342,23 +4362,37 @@ void R_DrawVisibleMirrorSurface( const matrix4x4 captureMatrix )
 	pglColor4f( 1.0f, 1.0f, 1.0f, Q_max( 0.0f, Q_min( 1.0f, r_soulness_mirrors_intensity.value )));
 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
 
-	for( glpoly2_t *poly = surf->polys; poly; poly = poly->next )
+	// A single mirror plane may be split into multiple BSP surfaces.
+	// Draw every matching polygon so the reflection covers the complete mirror.
+	for( surfaceIndex = 0; surfaceIndex < WORLDMODEL->numsurfaces; surfaceIndex++ )
 	{
-		float *v = poly->verts[0];
+		msurface_t *surf = &WORLDMODEL->surfaces[surfaceIndex];
+		glpoly2_t *poly;
 
-		pglBegin( GL_POLYGON );
-		for( int i = 0; i < poly->numverts; i++, v += VERTEXSIZE )
+		if( surf->plane != selected->plane ||
+			FBitSet( surf->flags, SURF_PLANEBACK ) != FBitSet( selected->flags, SURF_PLANEBACK ) ||
+			!surf->texinfo || !surf->texinfo->texture ||
+			Q_stricmp( surf->texinfo->texture->name, "mirror" ))
+			continue;
+
+		for( poly = surf->polys; poly; poly = poly->next )
 		{
-			float x = v[0], y = v[1], z = v[2];
-			float clipX = captureMatrix[0][0] * x + captureMatrix[0][1] * y + captureMatrix[0][2] * z + captureMatrix[0][3];
-			float clipY = captureMatrix[1][0] * x + captureMatrix[1][1] * y + captureMatrix[1][2] * z + captureMatrix[1][3];
-			float clipW = captureMatrix[3][0] * x + captureMatrix[3][1] * y + captureMatrix[3][2] * z + captureMatrix[3][3];
+			float *v = poly->verts[0];
 
-			// Homogeneous texture coordinates perform the perspective divide.
-			pglTexCoord4f( 0.5f * ( clipX + clipW ), 0.5f * ( clipY + clipW ), 0.0f, clipW );
-			pglVertex3fv( v );
+			pglBegin( GL_POLYGON );
+			for( int i = 0; i < poly->numverts; i++, v += VERTEXSIZE )
+			{
+				float x = v[0], y = v[1], z = v[2];
+				float clipX = captureMatrix[0][0] * x + captureMatrix[0][1] * y + captureMatrix[0][2] * z + captureMatrix[0][3];
+				float clipY = captureMatrix[1][0] * x + captureMatrix[1][1] * y + captureMatrix[1][2] * z + captureMatrix[1][3];
+				float clipW = captureMatrix[3][0] * x + captureMatrix[3][1] * y + captureMatrix[3][2] * z + captureMatrix[3][3];
+
+				// Homogeneous texture coordinates perform the perspective divide.
+				pglTexCoord4f( 0.5f * ( clipX + clipW ), 0.5f * ( clipY + clipW ), 0.0f, clipW );
+				pglVertex3fv( v );
+			}
+			pglEnd();
 		}
-		pglEnd();
 	}
 
 	pglDepthMask( GL_TRUE );
