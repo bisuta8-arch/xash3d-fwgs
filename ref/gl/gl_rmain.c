@@ -1048,6 +1048,48 @@ R_RenderScene
 R_SetupRefParams must be called right before
 ================
 */
+#if XASH_WIN32 && !XASH_GLES
+/*
+================
+R_RenderMirrorCapture
+
+Render one reflected scene into the dedicated mirror target.
+The main view and its entity list are retained; mirror passes never recurse.
+================
+*/
+static void R_RenderMirrorCapture( void )
+{
+	ref_instance_t savedRI;
+	float savedFrametime = tr.frametime;
+	int savedDlightFrame = tr.dlightframecount;
+	int width, height;
+
+	if( !r_soulness_mirrors.value || FBitSet( RI.rvp.flags, RF_DRAW_MIRROR|RF_DRAW_CUBEMAP ) ||
+		!FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) || !R_GetVisibleMirrorSurface() )
+		return;
+
+	width = Q_max( 1, RI.rvp.viewport[2] );
+	height = Q_max( 1, RI.rvp.viewport[3] );
+	if( !GL_EnsureMirrorTarget( width, height ))
+		return;
+
+	memcpy( &savedRI, &RI, sizeof( savedRI ));
+
+	SetBits( RI.rvp.flags, RF_DRAW_MIRROR );
+	R_RenderScene();
+
+	memcpy( &RI, &savedRI, sizeof( RI ));
+	tr.frametime = savedFrametime;
+	tr.dlightframecount = savedDlightFrame;
+
+	// Rebind the main scene target and restore its viewport/matrices.
+	R_SetupGL( true );
+
+	// The mirror pass wrote a different PVS; force a fresh main-view PVS next frame.
+	tr.fResetVis = true;
+}
+#endif
+
 void R_RenderScene( void )
 {
 	if( !WORLDMODEL && FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
@@ -1082,6 +1124,10 @@ void R_RenderScene( void )
 	R_DrawEntitiesOnList();
 
 	R_DrawWaterSurfaces();
+
+#if XASH_WIN32 && !XASH_GLES
+	R_RenderMirrorCapture();
+#endif
 }
 
 void R_GammaChanged( qboolean do_reset_gamma )
