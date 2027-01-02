@@ -468,6 +468,7 @@ void R_DrawWorld( void );
 #if XASH_WIN32 && !XASH_GLES
 msurface_t *R_GetVisibleMirrorSurface( void );
 qboolean R_GetVisibleMirrorPlane( vec3_t normal, float *dist );
+void R_DrawVisibleMirrorSurface( const matrix4x4 captureMatrix );
 #endif
 void R_DrawWaterSurfaces( void );
 void R_DrawBrushModel( cl_entity_t *e );
