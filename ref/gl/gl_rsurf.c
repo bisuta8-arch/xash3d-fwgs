@@ -4312,6 +4312,33 @@ msurface_t *R_GetVisibleMirrorSurface( void )
 {
 	return visible_mirror_surface;
 }
+
+/*
+================
+R_GetVisibleMirrorPlane
+
+Returns the world-space plane of the selected mirror surface.
+SURF_PLANEBACK reverses both normal and distance.
+================
+*/
+qboolean R_GetVisibleMirrorPlane( vec3_t normal, float *dist )
+{
+	msurface_t *surf = visible_mirror_surface;
+
+	if( !surf || !surf->plane || !normal || !dist )
+		return false;
+
+	VectorCopy( surf->plane->normal, normal );
+	*dist = surf->plane->dist;
+
+	if( FBitSet( surf->flags, SURF_PLANEBACK ))
+	{
+		VectorNegate( normal, normal );
+		*dist = -*dist;
+	}
+
+	return true;
+}
 #endif
 
 /*
