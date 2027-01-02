@@ -3988,7 +3988,7 @@ static void R_StudioLoadPBRMaps( const char *mdlname, const char *name, int base
 {
 	char path[128];
 
-	if( basetex <= 0 || basetex >= MAX_TEXTURES || !Mod_AllowMaterials( ))
+	if( basetex <= 0 || basetex >= MAX_TEXTURES )
 		return;
 
 	for( int i = 0; i < STUDIO_PBR_MAP_COUNT; i++ )
@@ -3996,7 +3996,18 @@ static void R_StudioLoadPBRMaps( const char *mdlname, const char *name, int base
 		if( studio_pbr_maps[basetex][i] )
 			continue;
 
-		if( !R_SearchForTextureReplacement( path, sizeof( path ), mdlname,
+		// DDS material maps are always allowed from textures/<model>/.
+		// This keeps Android texture packs independent from host_allow_materials.
+		if( R_SearchForTextureReplacement( path, sizeof( path ), mdlname,
+			"textures/%s/%s_%s.dds", mdlname, name, studio_pbr_suffixes[i] ))
+		{
+			int flags = ( i == STUDIO_PBR_NORMAL ) ? TF_NORMALMAP : 0;
+			studio_pbr_maps[basetex][i] = GL_LoadTexture( path, NULL, 0, flags );
+			continue;
+		}
+
+		// Keep legacy TGA material replacements behind the existing cvar.
+		if( !Mod_AllowMaterials( ) || !R_SearchForTextureReplacement( path, sizeof( path ), mdlname,
 			"materials/%s/%s_%s.tga", mdlname, name, studio_pbr_suffixes[i] ))
 			continue;
 
@@ -4094,9 +4105,21 @@ static void R_StudioLoadTexture( model_t *mod, studiohdr_t *phdr, mstudiotexture
 		flags |= TF_KEEP_SOURCE; // Paranoia2 texture alpha-tracing
 
 	// NOTE: colormaps must have the palette for properly work. Ignore them
-	if( Mod_AllowMaterials( ) && !FBitSet( ptexture->flags, STUDIO_NF_COLORMAP ))
+	if( !FBitSet( ptexture->flags, STUDIO_NF_COLORMAP ))
 	{
-		if( R_SearchForTextureReplacement( texname, sizeof( texname ), mdlname, "materials/%s/%s.tga", mdlname, name ))
+		// DDS replacements in textures/<model>/ do not require host_allow_materials.
+		if( R_SearchForTextureReplacement( texname, sizeof( texname ), mdlname,
+			"textures/%s/%s.dds", mdlname, name ))
+		{
+			int gl_texturenum = GL_LoadTexture( texname, NULL, 0, flags );
+			if(( load_external = gl_texturenum != 0 ))
+				ptexture->index = gl_texturenum;
+		}
+
+		// Preserve the existing opt-in behavior for TGA replacements.
+		if( !load_external && Mod_AllowMaterials( ) &&
+			R_SearchForTextureReplacement( texname, sizeof( texname ), mdlname,
+				"materials/%s/%s.tga", mdlname, name ))
 		{
 			int gl_texturenum = GL_LoadTexture( texname, NULL, 0, flags );
 			R_TextureReplacementReport( mdlname, gl_texturenum, texname );
