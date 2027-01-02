@@ -59,7 +59,10 @@ static separate_pass_t draw_fullbrights = { 0, -1 };
 static separate_pass_t draw_details = { 0, -1 };
 static msurface_t		*skychain = NULL;
 #if XASH_WIN32 && !XASH_GLES
-static msurface_t		*visible_mirror_surface = NULL;
+#define MAX_VISIBLE_MIRROR_SURFACES 16
+static msurface_t *visible_mirror_surfaces[MAX_VISIBLE_MIRROR_SURFACES];
+static int visible_mirror_count;
+static int visible_mirror_index;
 #endif
 static gllightmapstate_t	gl_lms;
 
@@ -4038,11 +4041,12 @@ loc0:
 			continue;
 
 #if XASH_WIN32 && !XASH_GLES
-		// Remember the first visible world surface explicitly named "mirror".
+			// Collect visible world surfaces explicitly named "mirror".
 		// Mirror capture is performed separately; never discover mirrors recursively.
-		if( !visible_mirror_surface && !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ) &&
+		if( !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ) &&
+			visible_mirror_count < MAX_VISIBLE_MIRROR_SURFACES &&
 			!Q_stricmp( surf->texinfo->texture->name, "mirror" ))
-			visible_mirror_surface = surf;
+			visible_mirror_surfaces[visible_mirror_count++] = surf;
 #endif
 
 		if( surf->flags & SURF_DRAWSKY )
@@ -4263,7 +4267,11 @@ void R_DrawWorld( void )
 	R_ClearSkyBox ();
 #if XASH_WIN32 && !XASH_GLES
 	if( !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ))
-		visible_mirror_surface = NULL;
+	{
+		visible_mirror_count = 0;
+		visible_mirror_index = 0;
+		memset( visible_mirror_surfaces, 0, sizeof( visible_mirror_surfaces ));
+	}
 #endif
 
 	double start = gEngfuncs.pfnTime();
@@ -4373,7 +4381,25 @@ The pointer remains valid while the world model remains loaded.
 */
 msurface_t *R_GetVisibleMirrorSurface( void )
 {
-	return visible_mirror_surface;
+	if( visible_mirror_index < 0 || visible_mirror_index >= visible_mirror_count )
+		return NULL;
+	return visible_mirror_surfaces[visible_mirror_index];
+}
+
+/*
+================
+R_GetVisibleMirrorCount / R_SetVisibleMirrorIndex
+================
+*/
+int R_GetVisibleMirrorCount( void )
+{
+	return visible_mirror_count;
+}
+
+void R_SetVisibleMirrorIndex( int index )
+{
+	if( index >= 0 && index < visible_mirror_count )
+		visible_mirror_index = index;
 }
 
 /*
@@ -4386,7 +4412,7 @@ SURF_PLANEBACK reverses both normal and distance.
 */
 qboolean R_GetVisibleMirrorPlane( vec3_t normal, float *dist )
 {
-	msurface_t *surf = visible_mirror_surface;
+	msurface_t *surf = R_GetVisibleMirrorSurface();
 
 	if( !surf || !surf->plane || !normal || !dist )
 		return false;
