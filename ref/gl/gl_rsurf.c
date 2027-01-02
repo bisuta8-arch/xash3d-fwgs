@@ -4325,12 +4325,13 @@ void R_DrawVisibleMirrorSurface( const matrix4x4 captureMatrix )
 	R_LoadIdentity();
 	GL_Bind( XASH_TEXTURE0, texture );
 	pglEnable( GL_TEXTURE_2D );
-	pglDisable( GL_BLEND );
+	pglEnable( GL_BLEND );
+	pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
 	pglEnable( GL_DEPTH_TEST );
 	pglDepthFunc( GL_LEQUAL );
 	pglDepthMask( GL_FALSE );
-	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
+	pglColor4f( 1.0f, 1.0f, 1.0f, Q_max( 0.0f, Q_min( 1.0f, r_soulness_mirrors_intensity.value )));
+	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
 
 	for( glpoly2_t *poly = surf->polys; poly; poly = poly->next )
 	{
@@ -4353,6 +4354,7 @@ void R_DrawVisibleMirrorSurface( const matrix4x4 captureMatrix )
 
 	pglDepthMask( GL_TRUE );
 	pglDepthFunc( GL_LEQUAL );
+	pglDisable( GL_BLEND );
 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
 	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
 	GL_Bind( XASH_TEXTURE0, 0 );
