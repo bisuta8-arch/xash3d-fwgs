@@ -420,4 +420,83 @@ void GL_PresentScreenTarget( void )
 	}
 }
 
+#if XASH_WIN32 && !XASH_GLES
+/*
+================
+GL_EnsureMirrorTarget
+
+creates or resizes the independent planar mirror capture target.
+The caller owns the viewport and restores the regular scene target afterwards.
+================
+*/
+qboolean GL_EnsureMirrorTarget( int width, int height )
+{
+	gl_rendertarget_t *target = &tr.targets.mirror;
+
+	if( width <= 0 || height <= 0 || !GL_Support( GL_FRAMEBUFFER_OBJECT_EXT ))
+		return false;
+
+	width = Q_min( width, glConfig.max_2d_texture_size );
+	height = Q_min( height, glConfig.max_2d_texture_size );
+
+	if( target->fbo && target->width == width && target->height == height )
+		return true;
+
+	GL_FreeRenderTarget( target );
+
+	if( !GL_CreateRenderTarget( target, "*fbo_mirror", width, height, 0, RT_COLOR_TEXTURE|RT_DEPTH ))
+	{
+		gEngfuncs.Con_Printf( S_WARN "planar mirrors: can't create %dx%d render target\\n", width, height );
+		return false;
+	}
+
+	gEngfuncs.Con_Reportf( "planar mirrors: created %dx%d capture target\\n", width, height );
+	return true;
+}
+
+/*
+================
+GL_FreeMirrorTarget
+================
+*/
+void GL_FreeMirrorTarget( void )
+{
+	GL_FreeRenderTarget( &tr.targets.mirror );
+}
+
+/*
+================
+GL_BindMirrorTarget
+
+binds the mirror FBO; the mirror render pass must set its own viewport.
+================
+*/
+void GL_BindMirrorTarget( void )
+{
+	if( tr.targets.mirror.fbo )
+		pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.mirror.fbo );
+}
+
+/*
+================
+GL_GetMirrorTexture
+================
+*/
+int GL_GetMirrorTexture( void )
+{
+	return tr.targets.mirror.texnum;
+}
+
+/*
+================
+GL_GetMirrorTargetSize
+================
+*/
+void GL_GetMirrorTargetSize( int *width, int *height )
+{
+	if( width ) *width = tr.targets.mirror.width;
+	if( height ) *height = tr.targets.mirror.height;
+}
+#endif // XASH_WIN32 && !XASH_GLES
+
 #endif // !XASH_GLES || !XASH_GL_STATIC

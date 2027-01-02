@@ -203,6 +203,7 @@ typedef struct
 	gl_rendertarget_t msaa;   // 3D passes when multisampling, resolved into scene
 	gl_rendertarget_t scene;  // 3D passes, sized by r_scene_scale
 	gl_rendertarget_t screen; // 2D pass, sized like the window
+	gl_rendertarget_t mirror; // independent planar mirror capture
 	qboolean failed;
 } gl_rendertargets_t;
 
@@ -370,6 +371,24 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
 	*height = gpGlobals->height;
 }
 #endif // !XASH_GLES || !XASH_GL_STATIC
+
+#if XASH_WIN32 && !XASH_GLES
+qboolean GL_EnsureMirrorTarget( int width, int height );
+void GL_FreeMirrorTarget( void );
+void GL_BindMirrorTarget( void );
+int GL_GetMirrorTexture( void );
+void GL_GetMirrorTargetSize( int *width, int *height );
+#else
+static inline qboolean GL_EnsureMirrorTarget( int width, int height ) { return false; }
+static inline void GL_FreeMirrorTarget( void ) { }
+static inline void GL_BindMirrorTarget( void ) { }
+static inline int GL_GetMirrorTexture( void ) { return 0; }
+static inline void GL_GetMirrorTargetSize( int *width, int *height )
+{
+	if( width ) *width = 0;
+	if( height ) *height = 0;
+}
+#endif
 
 //
 // gl_draw.c
