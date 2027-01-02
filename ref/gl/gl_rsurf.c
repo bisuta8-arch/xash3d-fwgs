@@ -4041,7 +4041,7 @@ loc0:
 			continue;
 
 #if XASH_WIN32 && !XASH_GLES
-			// Collect visible world surfaces explicitly named "mirror".
+		// Collect visible world surfaces explicitly named "mirror".
 		// Mirror capture is performed separately; never discover mirrors recursively.
 		if( !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ) &&
 			visible_mirror_count < MAX_VISIBLE_MIRROR_SURFACES &&
@@ -4375,7 +4375,7 @@ void R_DrawVisibleMirrorSurface( const matrix4x4 captureMatrix )
 ================
 R_GetVisibleMirrorSurface
 
-Returns the first mirror surface found in the current visible world traversal.
+Returns the currently selected mirror surface.
 The pointer remains valid while the world model remains loaded.
 ================
 */
