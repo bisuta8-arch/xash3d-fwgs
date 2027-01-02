@@ -350,6 +350,38 @@ static float R_GetFarClip( void )
 	return 2048.0f;
 }
 
+#if XASH_WIN32 && !XASH_GLES
+/*
+================
+R_ReflectMirrorPoint / R_ReflectMirrorDirection
+
+Transform camera data through the selected world-space mirror plane.
+================
+*/
+static qboolean R_GetMirrorReflection( matrix4x4 reflection )
+{
+	vec3_t normal;
+	float dist;
+
+	if( !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ) ||
+		!R_GetVisibleMirrorPlane( normal, &dist ))
+		return false;
+
+	Matrix4x4_CreateReflection( reflection, normal, dist );
+	return true;
+}
+
+static void R_ReflectMirrorPoint( const matrix4x4 reflection, const vec3_t in, vec3_t out )
+{
+	Matrix4x4_VectorTransform( reflection, in, out );
+}
+
+static void R_ReflectMirrorDirection( const matrix4x4 reflection, const vec3_t in, vec3_t out )
+{
+	Matrix4x4_VectorRotate( reflection, in, out );
+}
+#endif
+
 /*
 ===============
 R_SetupFrustum
@@ -367,6 +399,26 @@ void R_SetupFrustum( void )
 		VectorCopy( RI.vright, RI.cull_vright );
 		VectorCopy( RI.vup, RI.cull_vup );
 	}
+
+#if XASH_WIN32 && !XASH_GLES
+	{
+		matrix4x4 reflection;
+		if( R_GetMirrorReflection( reflection ))
+		{
+			vec3_t origin, forward, right, up;
+
+			R_ReflectMirrorPoint( reflection, RI.rvp.vieworigin, origin );
+			R_ReflectMirrorDirection( reflection, RI.vforward, forward );
+			R_ReflectMirrorDirection( reflection, RI.vright, right );
+			R_ReflectMirrorDirection( reflection, RI.vup, up );
+
+			VectorCopy( origin, RI.cullorigin );
+			VectorCopy( forward, RI.cull_vforward );
+			VectorCopy( right, RI.cull_vright );
+			VectorCopy( up, RI.cull_vup );
+		}
+	}
+#endif
 
 	if( FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
 	{
@@ -435,6 +487,17 @@ static void R_SetupModelviewMatrix( matrix4x4 m )
 		Matrix4x4_ConcatRotate( m, -RI.rvp.viewangles[1], 0, 0, 1 );
 	}
 	Matrix4x4_ConcatTranslate( m, -RI.rvp.vieworigin[0], -RI.rvp.vieworigin[1], -RI.rvp.vieworigin[2] );
+
+#if XASH_WIN32 && !XASH_GLES
+	{
+		matrix4x4 reflection, reflectedView;
+		if( R_GetMirrorReflection( reflection ))
+		{
+			Matrix4x4_ConcatTransforms( reflectedView, m, reflection );
+			Matrix4x4_Copy( m, reflectedView );
+		}
+	}
+#endif
 }
 
 /*
@@ -514,7 +577,12 @@ R_FindViewLeaf
 void R_FindViewLeaf( void )
 {
 	RI.oldviewleaf = RI.viewleaf;
-	RI.viewleaf = gEngfuncs.Mod_PointInLeaf( RI.rvp.vieworigin, WORLDMODEL->nodes, WORLDMODEL );
+#if XASH_WIN32 && !XASH_GLES
+	if( FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ))
+		RI.viewleaf = gEngfuncs.Mod_PointInLeaf( RI.cullorigin, WORLDMODEL->nodes, WORLDMODEL );
+	else
+#endif
+		RI.viewleaf = gEngfuncs.Mod_PointInLeaf( RI.rvp.vieworigin, WORLDMODEL->nodes, WORLDMODEL );
 }
 
 /*
@@ -525,7 +593,12 @@ R_SetupFrame
 static void R_SetupFrame( void )
 {
 	// setup viewplane dist
-	RI.viewplanedist = DotProduct( RI.rvp.vieworigin, RI.vforward );
+#if XASH_WIN32 && !XASH_GLES
+	if( FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ))
+		RI.viewplanedist = DotProduct( RI.cullorigin, RI.cull_vforward );
+	else
+#endif
+		RI.viewplanedist = DotProduct( RI.rvp.vieworigin, RI.vforward );
 
 	// NOTE: this request is the fps-killer on some NVidia drivers
 	glState.isFogEnabled = pglIsEnabled( GL_FOG );
