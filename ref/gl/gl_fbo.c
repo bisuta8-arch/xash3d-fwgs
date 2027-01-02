@@ -446,11 +446,11 @@ qboolean GL_EnsureMirrorTarget( int width, int height )
 
 	if( !GL_CreateRenderTarget( target, "*fbo_mirror", width, height, 0, RT_COLOR_TEXTURE|RT_DEPTH ))
 	{
-		gEngfuncs.Con_Printf( S_WARN "planar mirrors: can't create %dx%d render target\\n", width, height );
+		gEngfuncs.Con_Printf( S_WARN "planar mirrors: can't create %dx%d render target\n", width, height );
 		return false;
 	}
 
-	gEngfuncs.Con_Reportf( "planar mirrors: created %dx%d capture target\\n", width, height );
+	gEngfuncs.Con_Reportf( "planar mirrors: created %dx%d capture target\n", width, height );
 	return true;
 }
 
