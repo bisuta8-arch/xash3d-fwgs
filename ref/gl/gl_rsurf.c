@@ -58,6 +58,9 @@ static separate_pass_t draw_alpha_surfaces = { 0, -1 };
 static separate_pass_t draw_fullbrights = { 0, -1 };
 static separate_pass_t draw_details = { 0, -1 };
 static msurface_t		*skychain = NULL;
+#if XASH_WIN32 && !XASH_GLES
+static msurface_t		*visible_mirror_surface = NULL;
+#endif
 static gllightmapstate_t	gl_lms;
 
 static void LM_UploadBlock( qboolean dynamic );
@@ -4034,6 +4037,14 @@ loc0:
 		if( R_CullSurface( surf, &RI.frustum, clipflags ))
 			continue;
 
+#if XASH_WIN32 && !XASH_GLES
+		// Remember the first visible world surface explicitly named "mirror".
+		// Mirror capture is performed separately; never discover mirrors recursively.
+		if( !visible_mirror_surface && !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ) &&
+			!Q_stricmp( surf->texinfo->texture->name, "mirror" ))
+			visible_mirror_surface = surf;
+#endif
+
 		if( surf->flags & SURF_DRAWSKY )
 		{
 			// make sky chain to right clip the skybox
@@ -4250,6 +4261,9 @@ void R_DrawWorld( void )
 	tr.blend = 1.0f;
 
 	R_ClearSkyBox ();
+#if XASH_WIN32 && !XASH_GLES
+	visible_mirror_surface = NULL;
+#endif
 
 	double start = gEngfuncs.pfnTime();
 	if( FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
@@ -4284,6 +4298,21 @@ void R_DrawWorld( void )
 
 	gEngfuncs.R_DrawWorldHull();
 }
+
+#if XASH_WIN32 && !XASH_GLES
+/*
+================
+R_GetVisibleMirrorSurface
+
+Returns the first mirror surface found in the current visible world traversal.
+The pointer remains valid while the world model remains loaded.
+================
+*/
+msurface_t *R_GetVisibleMirrorSurface( void )
+{
+	return visible_mirror_surface;
+}
+#endif
 
 /*
 ===============
