@@ -465,6 +465,9 @@ int CL_FxBlend( cl_entity_t *e );
 //
 void R_MarkLeaves( void );
 void R_DrawWorld( void );
+#if XASH_WIN32 && !XASH_GLES
+msurface_t *R_GetVisibleMirrorSurface( void );
+#endif
 void R_DrawWaterSurfaces( void );
 void R_DrawBrushModel( cl_entity_t *e );
 void GL_SubdivideSurface( model_t *mod, msurface_t *fa );
