@@ -4300,6 +4300,64 @@ void R_DrawWorld( void )
 	gEngfuncs.R_DrawWorldHull();
 }
 
+/*
+================
+R_DrawVisibleMirrorSurface
+
+Project the completed mirror capture onto the selected BSP polygon.
+The main-view depth buffer remains intact, so objects in front of the
+mirror correctly occlude the reflection.
+================
+*/
+void R_DrawVisibleMirrorSurface( const matrix4x4 captureMatrix )
+{
+	msurface_t *surf = R_GetVisibleMirrorSurface();
+	int texture = GL_GetMirrorTexture();
+
+	if( !surf || !surf->polys || texture <= 0 )
+		return;
+
+	RI.currententity = CL_GetEntityByIndex( 0 );
+	if( !RI.currententity )
+		return;
+	RI.currentmodel = RI.currententity->model;
+
+	R_LoadIdentity();
+	GL_Bind( XASH_TEXTURE0, texture );
+	pglEnable( GL_TEXTURE_2D );
+	pglDisable( GL_BLEND );
+	pglEnable( GL_DEPTH_TEST );
+	pglDepthFunc( GL_LEQUAL );
+	pglDepthMask( GL_FALSE );
+	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
+	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
+
+	for( glpoly2_t *poly = surf->polys; poly; poly = poly->next )
+	{
+		float *v = poly->verts[0];
+
+		pglBegin( GL_POLYGON );
+		for( int i = 0; i < poly->numverts; i++, v += VERTEXSIZE )
+		{
+			float x = v[0], y = v[1], z = v[2];
+			float clipX = captureMatrix[0][0] * x + captureMatrix[0][1] * y + captureMatrix[0][2] * z + captureMatrix[0][3];
+			float clipY = captureMatrix[1][0] * x + captureMatrix[1][1] * y + captureMatrix[1][2] * z + captureMatrix[1][3];
+			float clipW = captureMatrix[3][0] * x + captureMatrix[3][1] * y + captureMatrix[3][2] * z + captureMatrix[3][3];
+
+			// Homogeneous texture coordinates perform the perspective divide.
+			pglTexCoord4f( 0.5f * ( clipX + clipW ), 0.5f * ( clipY + clipW ), 0.0f, clipW );
+			pglVertex3fv( v );
+		}
+		pglEnd();
+	}
+
+	pglDepthMask( GL_TRUE );
+	pglDepthFunc( GL_LEQUAL );
+	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
+	GL_Bind( XASH_TEXTURE0, 0 );
+}
+
 #if XASH_WIN32 && !XASH_GLES
 /*
 ================
