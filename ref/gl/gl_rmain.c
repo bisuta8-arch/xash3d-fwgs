@@ -555,7 +555,15 @@ void R_SetupGL( qboolean set_gl_state )
 
 	if( !set_gl_state ) return;
 
-	if( !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
+	if( FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ))
+	{
+		int mirror_width, mirror_height;
+
+		GL_BindMirrorTarget();
+		GL_GetMirrorTargetSize( &mirror_width, &mirror_height );
+		pglViewport( 0, 0, mirror_width, mirror_height );
+	}
+	else if( !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
 	{
 		int scene_width, scene_height;
 
@@ -589,7 +597,7 @@ void R_SetupGL( qboolean set_gl_state )
 	pglMatrixMode( GL_MODELVIEW );
 	GL_LoadMatrix( RI.worldviewMatrix );
 
-	GL_Cull( GL_FRONT );
+	GL_Cull( FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ) ? GL_BACK : GL_FRONT );
 
 	pglDisable( GL_BLEND );
 	pglDisable( GL_ALPHA_TEST );
@@ -869,14 +877,14 @@ static void R_DrawEntitiesOnList( void )
 
 	GL_CheckForErrors();
 
-	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW|RF_DRAW_MIRROR ))
 	{
 		gEngfuncs.CL_DrawEFX( tr.frametime, false );
 	}
 
 	GL_CheckForErrors();
 
-	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) && !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ))
 		gEngfuncs.pfnDrawNormalTriangles();
 
 	GL_CheckForErrors();
@@ -925,7 +933,7 @@ static void R_DrawEntitiesOnList( void )
 
 	GL_CheckForErrors();
 
-	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) && !FBitSet( RI.rvp.flags, RF_DRAW_MIRROR ))
 	{
 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
 		gEngfuncs.pfnDrawTransparentTriangles ();
@@ -933,7 +941,7 @@ static void R_DrawEntitiesOnList( void )
 
 	GL_CheckForErrors();
 
-	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW|RF_DRAW_MIRROR ))
 	{
 		R_AllowFog( false );
 		gEngfuncs.CL_DrawEFX( tr.frametime, true );
@@ -944,7 +952,7 @@ static void R_DrawEntitiesOnList( void )
 
 	pglDisable( GL_BLEND );	// Trinity Render issues
 
-	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW|RF_DRAW_MIRROR ))
 		R_DrawViewModel();
 	gEngfuncs.CL_ExtraUpdate();
 
@@ -964,7 +972,7 @@ void R_RenderScene( void )
 		gEngfuncs.Host_Error( "%s: NULL worldmodel\n", __func__ );
 
 	// frametime is valid only for normal pass
-	if( !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
+	if( !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP|RF_DRAW_MIRROR ))
 		tr.frametime = gp_cl->time -   gp_cl->oldtime;
 	else tr.frametime = 0.0;
 
