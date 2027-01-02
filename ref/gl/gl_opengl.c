@@ -75,6 +75,9 @@ CVAR_DEFINE_AUTO( r_sun_allowed, "0", FCVAR_GLCONFIG, "enable directional sunlig
 CVAR_DEFINE_AUTO( r_sun_ambient, "0", FCVAR_GLCONFIG, "enable subtle sun ambient fill for BSP and studio models (0-3)" );
 #endif
 #if XASH_WIN32 && !XASH_GLES
+CVAR_DEFINE_AUTO( r_soulness_mirrors, "0", FCVAR_GLCONFIG, "enable real-time BSP planar mirrors" );
+#endif
+#if XASH_WIN32 && !XASH_GLES
 CVAR_DEFINE_AUTO( r_sun_daytime, "0", FCVAR_GLCONFIG, "enable Soulness dynamic day/night sun cycle" );
 CVAR_DEFINE_AUTO( r_sun_daytime_speed, "1.0", FCVAR_GLCONFIG, "day/night cycle speed in game hours per real minute" );
 CVAR_DEFINE_AUTO( r_sun_daytime_time, "12.0", FCVAR_GLCONFIG, "starting time of day (0-24 hours)" );
