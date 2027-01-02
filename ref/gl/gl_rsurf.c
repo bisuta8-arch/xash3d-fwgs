@@ -4300,6 +4300,7 @@ void R_DrawWorld( void )
 	gEngfuncs.R_DrawWorldHull();
 }
 
+#if XASH_WIN32 && !XASH_GLES
 /*
 ================
 R_DrawVisibleMirrorSurface
@@ -4359,6 +4360,7 @@ void R_DrawVisibleMirrorSurface( const matrix4x4 captureMatrix )
 	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
 	GL_Bind( XASH_TEXTURE0, 0 );
 }
+#endif // XASH_WIN32 && !XASH_GLES
 
 #if XASH_WIN32 && !XASH_GLES
 /*
